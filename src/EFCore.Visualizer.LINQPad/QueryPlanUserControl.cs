@@ -64,12 +64,37 @@ namespace ExecutionPlanVisualizer
             toolTip.SetToolTip(starButton, "Star the project on GitHub");
             toolTip.SetToolTip(sponsorButton, "Sponsor the project on GitHub");
 
+            ArrangeIndexes();
+
             tabControl.Dock = DockStyle.Fill;
 
             Controls.Add(header);
 
             // The filling control is laid out last, in the space the header leaves.
             tabControl.BringToFront();
+        }
+
+        /// <summary>
+        /// The missing indexes fill their tab, in rows high enough for the Create Index button, with the progress
+        /// of creating an index below them.
+        /// </summary>
+        private void ArrangeIndexes()
+        {
+            var progress = CreateRow(indexLabel, indexProgressBar);
+            progress.Dock = DockStyle.Bottom;
+            indexProgressBar.AutoSize = false;
+
+            indexesDataGridView.Dock = DockStyle.Fill;
+            indexesDataGridView.BackgroundColor = SystemColors.Window;
+            indexesDataGridView.BorderStyle = BorderStyle.None;
+
+            // Rows are made from the template, so it is set before the first plan fills the grid.
+            indexesDataGridView.RowTemplate.Height = Font.Height + 18;
+            createIndexColumn.DefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
+            createIndexColumn.Width = TextRenderer.MeasureText(createIndexColumn.Text, Font).Width + 44;
+
+            indexesTabPage.Controls.Add(progress);
+            indexesDataGridView.BringToFront();
         }
 
         private static FlowLayoutPanel CreateRow(params Control[] controls)
@@ -111,6 +136,11 @@ namespace ExecutionPlanVisualizer
             starButton.Image = DrawStar(logoSize);
             starButton.TextImageRelation = TextImageRelation.ImageBeforeText;
 
+            // Windows' own icons: OpenWith, Save and Share.
+            SetIcon(openPlanButton, '', logoSize);
+            SetIcon(savePlanButton, '', logoSize);
+            SetIcon(sharePlanButton, '', logoSize);
+
             try
             {
                 // The GitHub logo before "Sponsor".
@@ -139,6 +169,42 @@ namespace ExecutionPlanVisualizer
 
             sharePlanButton.Visible = Session.Features.SharePlanWebsite != null;
             sharePlanButton.Text = $"Share Plan on {Session.Features.SharePlanWebsite}";
+        }
+
+        /// <summary>
+        /// Puts an icon of Windows' icon font before the button's text. Windows 11 has Segoe Fluent Icons and
+        /// Windows 10 has Segoe MDL2 Assets, with the same icons at the same codes. Without either, the button
+        /// stays as it is.
+        /// </summary>
+        private static void SetIcon(Button button, char icon, int size)
+        {
+            foreach (var fontName in new[] { "Segoe Fluent Icons", "Segoe MDL2 Assets" })
+            {
+                using var font = new Font(fontName, size, FontStyle.Regular, GraphicsUnit.Pixel);
+
+                // A font that isn't installed is replaced by a default one, which has no icons.
+                if (font.Name != fontName)
+                {
+                    continue;
+                }
+
+                var image = new Bitmap(size, size);
+
+                using (var graphics = Graphics.FromImage(image))
+                using (var brush = new SolidBrush(button.ForeColor))
+                using (var format = new StringFormat(StringFormatFlags.NoClip) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                {
+                    graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                    // Centered on a point, not laid out in the picture's rectangle: a line that is a fraction of a
+                    // pixel higher than the rectangle isn't drawn at all, which happens at some display scalings.
+                    graphics.DrawString(icon.ToString(), font, brush, size / 2f, size / 2f, format);
+                }
+
+                button.Image = image;
+                button.TextImageRelation = TextImageRelation.ImageBeforeText;
+                return;
+            }
         }
 
         /// <summary>A star in the yellow of a starred repository on GitHub.</summary>

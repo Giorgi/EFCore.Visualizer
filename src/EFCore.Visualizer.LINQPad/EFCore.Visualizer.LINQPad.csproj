@@ -17,6 +17,12 @@
     <RootNamespace>ExecutionPlanVisualizer</RootNamespace>
     <AssemblyName>LINQPadQueryPlanVisualizer</AssemblyName>
     <Deterministic>true</Deterministic>
+    <!--
+      No LINQPadQueryPlanVisualizer.deps.json next to the DLL. LINQPad reads it when a script references the DLL
+      by its path, and loads the packages it lists: the EF Core this project compiles against, instead of the
+      script's own, with a warning about a vulnerable package of that old version.
+    -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
 
   <PropertyGroup>

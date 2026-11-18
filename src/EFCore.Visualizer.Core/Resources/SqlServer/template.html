@@ -63,6 +63,12 @@
             overflow: visible;
         }
 
+        /* qp.css makes the plan as wide as its content. With a short query the header, whose lines wrap here,
+           would end where its longest line ends, short of the window's right edge. */
+        div.qp-root {
+            min-width: 100%;
+        }
+
         body {
             background: var(--bg-color);
         }
