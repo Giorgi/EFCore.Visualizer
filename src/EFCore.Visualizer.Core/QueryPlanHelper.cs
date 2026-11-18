@@ -20,9 +20,16 @@ public static class QueryPlanHelper
 {
     /// <summary>
     /// Folder that contains the template folders (Common, SqlServer, Postgres, Oracle, SQLite):
-    /// <c>../Resources</c> relative to this assembly.
+    /// <c>../Resources</c> relative to this assembly, unless the host sets another one. LINQPad does: its package is
+    /// a single DLL, which unpacks the templates it carries.
     /// </summary>
-    private static readonly string ResourcesLocation = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(typeof(QueryPlanHelper).Assembly.Location)), "Resources");
+    internal static string ResourcesLocation
+    {
+        get => resourcesLocation ??= Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(typeof(QueryPlanHelper).Assembly.Location)), "Resources");
+        set => resourcesLocation = value;
+    }
+
+    private static string resourcesLocation;
 
     /// <summary>Generates an HTML page with the SQL of <paramref name="query"/> and returns its path.</summary>
     public static string GetQueryFile(object query) => GenerateQueryFile(AsQueryable(query).ToQueryString());
@@ -39,14 +46,25 @@ public static class QueryPlanHelper
         var queryable = AsQueryable(query);
 
         using var command = queryable.CreateDbCommand();
+
+        return GetPlan(command, queryable.ToQueryString).PageFile;
+    }
+
+    /// <summary>
+    /// Runs the plan query of <paramref name="command"/> and generates the plan's page. For a host that has a command
+    /// instead of an EF Core query (LINQPad with LINQ to SQL), or that needs the plan itself as well as its page.
+    /// <paramref name="getQueryString"/> returns the SQL to show next to the plan.
+    /// </summary>
+    internal static (string RawPlan, string PageFile) GetPlan(DbCommand command, Func<string> getQueryString)
+    {
         var provider = GetDatabaseProvider(command) ?? throw new NotSupportedException($"Unsupported database provider {command.GetType().FullName}");
 
         try
         {
-            var queryString = queryable.ToQueryString();
+            var queryString = getQueryString();
             var rawPlan = provider.ExtractPlan();
 
-            return GeneratePlanFile(provider, queryString, rawPlan);
+            return (rawPlan, GeneratePlanFile(provider, queryString, rawPlan));
         }
         catch (Exception ex)
         {
@@ -134,6 +152,7 @@ public static class QueryPlanHelper
         return command.GetType().FullName switch
         {
             "Microsoft.Data.SqlClient.SqlCommand" => new SqlServerDatabaseProvider(command),
+            "System.Data.SqlClient.SqlCommand" => new SqlServerDatabaseProvider(command),
             "Npgsql.NpgsqlCommand" => new PostgresDatabaseProvider(command),
             "Oracle.ManagedDataAccess.Client.OracleCommand" => new OracleDatabaseProvider(command),
             "Microsoft.Data.Sqlite.SqliteCommand" => new SQLiteDatabaseProvider(command),

@@ -4,5 +4,6 @@
     <Deploy Solution="Debug|*" />
   </Project>
   <Project Path="EFCore.Visualizer.Core/EFCore.Visualizer.Core.csproj" />
+  <Project Path="EFCore.Visualizer.LINQPad/EFCore.Visualizer.LINQPad.csproj" />
   <Project Path="EFCore.Visualizer.VS/ObjectSource/IQueryableObjectSource.csproj" />
 </Solution>
