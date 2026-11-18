@@ -11,9 +11,11 @@ namespace ExecutionPlanVisualizer
     internal sealed class PlanSession
     {
         private readonly QuerySource querySource;
-        private DbConnection connection;
 
         public PlanSession(QuerySource querySource) => this.querySource = querySource;
+
+        /// <summary>The query's connection, as of the last <see cref="ReadPlan"/>. It belongs to the script's data context.</summary>
+        public DbConnection Connection { get; private set; }
 
         public DatabaseFeatures Features { get; private set; }
 
@@ -31,8 +33,8 @@ namespace ExecutionPlanVisualizer
         {
             using var command = querySource.CreateCommand();
 
-            // The connection belongs to the script's data context and outlives the command.
-            connection = command.Connection;
+            // The connection outlives the command.
+            Connection = command.Connection;
             Features = DatabaseFeatures.For(command);
 
             var (rawPlan, pageFile) = QueryPlanHelper.GetPlan(command, () => Query = querySource.GetQueryString(command));
@@ -47,13 +49,13 @@ namespace ExecutionPlanVisualizer
 
             try
             {
-                if (connection.State != ConnectionState.Open)
+                if (Connection.State != ConnectionState.Open)
                 {
                     needToClose = true;
-                    await connection.OpenAsync();
+                    await Connection.OpenAsync();
                 }
 
-                await using var command = connection.CreateCommand();
+                await using var command = Connection.CreateCommand();
                 command.CommandText = script;
                 await command.ExecuteNonQueryAsync();
             }
@@ -61,7 +63,7 @@ namespace ExecutionPlanVisualizer
             {
                 if (needToClose)
                 {
-                    connection.Close();
+                    Connection.Close();
                 }
             }
         }

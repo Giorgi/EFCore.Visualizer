@@ -327,7 +327,17 @@ namespace ExecutionPlanVisualizer
 
             try
             {
-                StartProcess(filename);
+                var application = NativeMethods.AssocQueryString(NativeMethods.AssocStr.Executable, $".{Session.Features.PlanExtension}");
+
+                if (ManagementStudio.Is(application))
+                {
+                    // With the query's server and database, so that Management Studio is connected to them.
+                    ManagementStudio.Open(application, filename, Session.Connection);
+                }
+                else
+                {
+                    StartProcess(filename);
+                }
             }
             catch (Exception exception)
             {
