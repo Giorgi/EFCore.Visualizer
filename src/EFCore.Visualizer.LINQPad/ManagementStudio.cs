@@ -21,34 +21,42 @@ namespace ExecutionPlanVisualizer
         /// </summary>
         public static void Open(string application, string planFile, DbConnection connection)
         {
+            var version = FileVersionInfo.GetVersionInfo(application).FileMajorPart;
+
+            using var process = Process.Start(CreateStartInfo(application, planFile, connection.DataSource, connection.Database, connection.ConnectionString, version));
+        }
+
+        /// <summary><paramref name="version"/> is Management Studio's major version: its switches changed over time.</summary>
+        internal static ProcessStartInfo CreateStartInfo(string application, string planFile, string server, string database, string connectionString, int version)
+        {
             var startInfo = new ProcessStartInfo(application) { UseShellExecute = false };
             var arguments = startInfo.ArgumentList;
 
             arguments.Add(planFile);
 
-            if (!string.IsNullOrEmpty(connection.DataSource))
+            if (!string.IsNullOrEmpty(server))
             {
                 arguments.Add("-S");
-                arguments.Add(connection.DataSource);
+                arguments.Add(server);
 
-                if (!string.IsNullOrEmpty(connection.Database))
+                if (!string.IsNullOrEmpty(database))
                 {
                     arguments.Add("-d");
-                    arguments.Add(connection.Database);
+                    arguments.Add(database);
                 }
 
-                AddConnectionSettings(startInfo, connection, FileVersionInfo.GetVersionInfo(application).FileMajorPart);
+                AddConnectionSettings(startInfo, connectionString, version);
             }
 
             arguments.Add("-nosplash");
 
-            using var process = Process.Start(startInfo);
+            return startInfo;
         }
 
-        private static void AddConnectionSettings(ProcessStartInfo startInfo, DbConnection connection, int version)
+        private static void AddConnectionSettings(ProcessStartInfo startInfo, string connectionString, int version)
         {
             var arguments = startInfo.ArgumentList;
-            var settings = new DbConnectionStringBuilder { ConnectionString = connection.ConnectionString };
+            var settings = new DbConnectionStringBuilder { ConnectionString = connectionString };
 
             var user = GetSetting(settings, "User ID", "UID", "User");
 

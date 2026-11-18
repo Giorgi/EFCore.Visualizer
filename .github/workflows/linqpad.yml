@@ -1,0 +1,27 @@
+name: LINQPad package
+
+on:
+  push:
+    paths: [ 'src/EFCore.Visualizer.LINQPad/**', 'src/EFCore.Visualizer.LINQPad.Tests/**', 'src/EFCore.Visualizer.Core/**', '.github/workflows/linqpad.yml' ]
+  pull_request:
+    paths: [ 'src/EFCore.Visualizer.LINQPad/**', 'src/EFCore.Visualizer.LINQPad.Tests/**', 'src/EFCore.Visualizer.Core/**', '.github/workflows/linqpad.yml' ]
+
+jobs:
+  test:
+    # Windows: the package is a WinForms control, and LINQPad's LPRun runs only there.
+    runs-on: windows-latest
+    env:
+      # The tests that run a script in LINQPad itself fail, instead of being skipped, without this LINQPad.
+      LINQPAD_REQUIRED: 9
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # The free edition: the tests' scripts reference their DLLs by path, which needs no license.
+      - name: Install LINQPad 9
+        run: choco install linqpad9 --yes --no-progress
+      # The LINQ to SQL test makes its database here. The runner has LocalDB, stopped.
+      - name: Start SQL Server LocalDB
+        run: sqllocaldb start MSSQLLocalDB
+      - run: dotnet test src/EFCore.Visualizer.LINQPad.Tests

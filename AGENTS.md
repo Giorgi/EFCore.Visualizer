@@ -8,7 +8,7 @@ A Visual Studio debugger visualizer (VSIX) that shows the execution plan of an E
 
 ## Build
 
-There's no lint step. The only automated tests are the VS Code extension's (`src/EFCore.Visualizer.VSCode`) and the Rider plugin's (`src/EFCore.Visualizer.Rider`); see their `AGENTS.md`. They also cover `EFCore.Visualizer.Core`, the code VS shares, but not the VS extension itself. Build the solution with MSBuild from a Visual Studio developer environment. `dotnet build` does not work, because the VSIX project needs the VS SDK build targets.
+There's no lint step. The automated tests are the VS Code extension's (`src/EFCore.Visualizer.VSCode`), the Rider plugin's (`src/EFCore.Visualizer.Rider`), see their `AGENTS.md`, and the LINQPad package's (`dotnet test src/EFCore.Visualizer.LINQPad.Tests`). They also cover `EFCore.Visualizer.Core`, the code VS shares, but not the VS extension itself. Build the solution with MSBuild from a Visual Studio developer environment. `dotnet build` does not work, because the VSIX project needs the VS SDK build targets.
 
 ```
 msbuild src/EFCore.Visualizer.slnx -restore /t:Rebuild
@@ -34,7 +34,9 @@ The code is split across two processes: the editor (Visual Studio, VS Code or Ri
   - `QuerySource` makes the query's command. It supports LINQ to SQL too, the driver of LINQPad's own SQL Server connections, through `QueryPlanHelper.GetPlan(DbCommand, …)`. LINQ to SQL uses `System.Data.SqlClient` or `Microsoft.Data.SqlClient`. A LINQ to SQL script has no EF Core assemblies, so only `EFCoreQuerySource` may touch EF Core types.
   - `QueryPlanUserControl` (WinForms, hosts WebView2) adds what the editors don't have: missing indexes with a button to create them, sharing the plan on a website, saving it and opening it in its default app. `DatabaseFeatures` says which of these a database has.
   - LINQPad, EF Core and WebView2 come from the script at run time. The first two are `PrivateAssets="all"`, so the package doesn't depend on a version of them. The namespace `ExecutionPlanVisualizer` is public API: scripts import it.
-  - It supports LINQPad 8 and 9 on Windows. To test, reference the built DLL from a `.linq` script and run it with `LPRun8`/`LPRun9`, or in the LINQPad window (`LINQPad9.exe script.linq -run`).
+  - It supports LINQPad 8 and 9 on Windows.
+  - **Tests:** `dotnet test src/EFCore.Visualizer.LINQPad.Tests` (MSTest, net8.0-windows). There are no stand-ins for databases or for LINQPad: plans come from SQLite, and what only exists in LINQPad is tested in LINQPad. `ControlTests` show the control in a window off the screen. `LinqPadTests` run the project's `.linq` scripts with `LPRun8`/`LPRun9`: an EF Core query, which also starts the WebView2 browser, and a LINQ to SQL query against a database the test makes in SQL Server LocalDB. They are inconclusive without that LINQPad or LocalDB, unless `LINQPAD_REQUIRED` lists the version (`9`, or `8,9`): then they fail. `.github/workflows/linqpad.yml` installs LINQPad 9 with Chocolatey, starts LocalDB and sets `LINQPAD_REQUIRED=9`. The scripts reference DLLs by path, never NuGet, so that LINQPad's free edition can run them.
+  - To look at a change, reference the built DLL from a `.linq` script and run it in the LINQPad window: `LINQPad9.exe script.linq -run`. `LPRun` always reports the light theme and has no panels, so the dark theme and the panel itself show only in the window.
 - **Inside `EFCore.Visualizer.Core`:**
   - `QueryPlanHelper.GetDatabaseProvider` selects a `DatabaseProvider` subclass by the `DbCommand` type's full name, given as a **string**. The project references only `Microsoft.EntityFrameworkCore.Relational` 7.0.0 and no provider packages, so provider code may use only `System.Data.Common` APIs.
   - Each provider runs its own plan query against the app's own connection and transaction. SQL Server, Postgres and Oracle **execute the query** to get an actual plan; SQLite does not:
