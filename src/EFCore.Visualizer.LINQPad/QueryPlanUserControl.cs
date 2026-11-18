@@ -4,10 +4,12 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using LINQPad;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace ExecutionPlanVisualizer
 {
@@ -17,25 +19,33 @@ namespace ExecutionPlanVisualizer
 
         private List<MissingIndexDetails> indexes;
         private Task browserReady;
+        private readonly ToolTip toolTip = new ToolTip();
+
+        // Made here and not in the designer, like the rest of the header's layout.
+        private readonly Button starButton = new Button { Text = "Star", UseVisualStyleBackColor = true };
 
         public QueryPlanUserControl()
         {
             InitializeComponent();
             ArrangeLayout();
 
-            this.Disposed += (sender, args) => temporaryFiles.Dispose();
+            this.Disposed += (sender, args) =>
+            {
+                temporaryFiles.Dispose();
+                toolTip.Dispose();
+            };
         }
 
         /// <summary>
-        /// Puts the controls above and below the plan into rows that flow. The designer gives them fixed places,
+        /// Puts the controls into one row above the plan, in groups that flow. The designer gives them fixed places,
         /// but their sizes aren't fixed: the buttons' texts depend on the database and on the app that opens its
         /// plan files, and the links appear only after a plan is saved or shared.
         /// </summary>
         private void ArrangeLayout()
         {
-            // Opening and saving on the left, sharing at the right edge.
+            // Opening and saving on the left. Sharing and the project's links at the right edge.
             var fileRow = CreateRow(openPlanButton, savePlanButton, planSavedLabel, planLocationLinkLabel);
-            var shareRow = CreateRow(planSharedLabel, planLinkLinkLabel, copyLinkLabel, sharePlanButton);
+            var shareRow = CreateRow(planSharedLabel, planLinkLinkLabel, copyLinkLabel, sharePlanButton, starButton, sponsorButton);
 
             var header = new TableLayoutPanel
             {
@@ -50,19 +60,15 @@ namespace ExecutionPlanVisualizer
             header.Controls.Add(fileRow, 0, 0);
             header.Controls.Add(shareRow, 1, 0);
 
-            var footer = CreateRow(githubButton, githubLinkLabel, kofiButton, kofiLinkLabel);
-            footer.Dock = DockStyle.Bottom;
-
-            // The buttons with a picture keep the size of their picture.
-            githubButton.AutoSize = kofiButton.AutoSize = false;
-            githubButton.Padding = kofiButton.Padding = Padding.Empty;
+            starButton.Click += (sender, args) => StartProcess("https://github.com/Giorgi/EFCore.Visualizer");
+            toolTip.SetToolTip(starButton, "Star the project on GitHub");
+            toolTip.SetToolTip(sponsorButton, "Sponsor the project on GitHub");
 
             tabControl.Dock = DockStyle.Fill;
 
             Controls.Add(header);
-            Controls.Add(footer);
 
-            // The filling control is laid out last, in the space the rows leave.
+            // The filling control is laid out last, in the space the header leaves.
             tabControl.BringToFront();
         }
 
@@ -72,6 +78,8 @@ namespace ExecutionPlanVisualizer
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                // One line: a group that wraps makes the header twice as high.
+                WrapContents = false,
                 Margin = Padding.Empty,
                 Padding = new Padding(0, 4, 0, 4),
                 // Neither top nor bottom: centered in the height of the taller row beside it.
@@ -97,14 +105,24 @@ namespace ExecutionPlanVisualizer
 
         private void QueryPlanUserControlLoad(object sender, EventArgs e)
         {
+            // Both pictures are as high as the buttons' text.
+            var logoSize = sponsorButton.Font.Height;
+
+            starButton.Image = DrawStar(logoSize);
+            starButton.TextImageRelation = TextImageRelation.ImageBeforeText;
+
             try
             {
-                SetButtonImages();
+                // The GitHub logo before "Sponsor".
+                using var logo = PlanResources.LoadImage("github.png");
+
+                sponsorButton.Image = new Bitmap(logo, logoSize, logoSize);
+                sponsorButton.TextImageRelation = TextImageRelation.ImageBeforeText;
+                sponsorButton.Text = "Sponsor";
             }
             catch
             {
-                kofiLinkLabel.Visible = true;
-                kofiButton.Visible = githubButton.Visible = false;
+                // The button keeps its text, with a heart for a logo.
             }
 
             var assocQueryString = NativeMethods.AssocQueryString(NativeMethods.AssocStr.Executable, $".{Session.Features.PlanExtension}");
@@ -123,13 +141,30 @@ namespace ExecutionPlanVisualizer
             sharePlanButton.Text = $"Share Plan on {Session.Features.SharePlanWebsite}";
         }
 
-        private void SetButtonImages()
+        /// <summary>A star in the yellow of a starred repository on GitHub.</summary>
+        private static Bitmap DrawStar(int size)
         {
-            kofiButton.Image = PlanResources.LoadImage("kofi.png");
-            githubButton.Image = PlanResources.LoadImage("github.png");
+            var points = new PointF[10];
+            var center = size / 2f;
 
-            // Room for the button's border around the picture.
-            kofiButton.Size = kofiButton.Image.Size + new Size(12, 12);
+            for (var i = 0; i < points.Length; i++)
+            {
+                // Outer and inner corners in turn, from the top.
+                var radius = i % 2 == 0 ? center : center * 0.42f;
+                var angle = -Math.PI / 2 + i * Math.PI / 5;
+
+                points[i] = new PointF(center + radius * (float)Math.Cos(angle), center + radius * (float)Math.Sin(angle));
+            }
+
+            var star = new Bitmap(size, size);
+
+            using var graphics = Graphics.FromImage(star);
+            using var brush = new SolidBrush(Color.FromArgb(0xEA, 0xC5, 0x4F));
+
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            graphics.FillPolygon(brush, points);
+
+            return star;
         }
 
         /// <summary>The folder of a browser that LINQPad brings with it, or null for the installed WebView2 Runtime.</summary>
@@ -176,9 +211,26 @@ namespace ExecutionPlanVisualizer
 
         private async Task InitializeBrowserAsync()
         {
-            // Not the browser's default folder, next to LINQPad's executable, which can be read-only.
-            var userDataFolder = Path.Combine(PlanResources.DataFolder, "WebView2");
+            try
+            {
+                await InitializeBrowserAsync(BrowserData.SharedFolder);
+            }
+            catch (COMException exception) when (exception.HResult == BrowserData.FolderInUseError)
+            {
+                // The browser didn't start, and a WebView2 control starts only once: a new control takes its place.
+                var failedBrowser = webBrowser;
+                webBrowser = new WebView2 { Dock = DockStyle.Fill };
 
+                mainTabPage.Controls.Remove(failedBrowser);
+                mainTabPage.Controls.Add(webBrowser);
+                failedBrowser.Dispose();
+
+                await InitializeBrowserAsync(BrowserData.CreateOwnFolder());
+            }
+        }
+
+        private async Task InitializeBrowserAsync(string userDataFolder)
+        {
             var environment = await CoreWebView2Environment.CreateAsync(WebViewFolder, userDataFolder);
             await webBrowser.EnsureCoreWebView2Async(environment);
 
@@ -274,19 +326,9 @@ namespace ExecutionPlanVisualizer
             StartProcess(planLinkLinkLabel.Text);
         }
 
-        private void GitHubLinkLabelLinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        private void SponsorButtonClick(object sender, EventArgs e)
         {
-            StartProcess("https://github.com/Giorgi/EFCore.Visualizer");
-        }
-
-        private void KofiLinkLabelLinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-        {
-            StartProcess("https://ko-fi.com/Giorgi");
-        }
-
-        private void KofiButtonClick(object sender, EventArgs e)
-        {
-            StartProcess("https://ko-fi.com/Giorgi");
+            StartProcess("https://github.com/sponsors/Giorgi/");
         }
 
         private void IndexesDataGridViewDataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)

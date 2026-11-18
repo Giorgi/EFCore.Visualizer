@@ -50,10 +50,7 @@
             this.sharePlanButton = new System.Windows.Forms.Button();
             this.planLinkLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
             this.planSharedLabel = new System.Windows.Forms.Label();
-            this.githubButton = new System.Windows.Forms.Button();
-            this.githubLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
-            this.kofiButton = new System.Windows.Forms.Button();
-            this.kofiLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
+            this.sponsorButton = new System.Windows.Forms.Button();
             this.copyLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
             this.indexProgressBar = new System.Windows.Forms.ProgressBar();
             this.tabControl.SuspendLayout();
@@ -296,58 +293,16 @@
             this.planSharedLabel.Text = "Plan link:";
             this.planSharedLabel.Visible = false;
             // 
-            // githubButton
+            // sponsorButton
             // 
-            this.githubButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.githubButton.FlatAppearance.BorderSize = 0;
-            this.githubButton.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.githubButton.Location = new System.Drawing.Point(7, 777);
-            this.githubButton.Name = "githubButton";
-            this.githubButton.Size = new System.Drawing.Size(44, 44);
-            this.githubButton.TabIndex = 11;
-            this.githubButton.UseVisualStyleBackColor = true;
-            // 
-            // githubLinkLabel
-            // 
-            this.githubLinkLabel.ActiveLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))));
-            this.githubLinkLabel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.githubLinkLabel.AutoSize = true;
-            this.githubLinkLabel.LinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(102)))), ((int)(((byte)(204)))));
-            this.githubLinkLabel.Location = new System.Drawing.Point(57, 789);
-            this.githubLinkLabel.Name = "githubLinkLabel";
-            this.githubLinkLabel.Size = new System.Drawing.Size(163, 20);
-            this.githubLinkLabel.TabIndex = 12;
-            this.githubLinkLabel.TabStop = true;
-            this.githubLinkLabel.Text = "View Project on GitHub";
-            this.githubLinkLabel.VisitedLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(128)))), ((int)(((byte)(0)))), ((int)(((byte)(128)))));
-            this.githubLinkLabel.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.GitHubLinkLabelLinkClicked);
-            // 
-            // kofiButton
-            // 
-            this.kofiButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.kofiButton.BackColor = System.Drawing.Color.Transparent;
-            this.kofiButton.Location = new System.Drawing.Point(235, 777);
-            this.kofiButton.Name = "kofiButton";
-            this.kofiButton.Size = new System.Drawing.Size(183, 44);
-            this.kofiButton.TabIndex = 13;
-            this.kofiButton.UseVisualStyleBackColor = false;
-            this.kofiButton.Click += new System.EventHandler(this.KofiButtonClick);
-            // 
-            // kofiLinkLabel
-            // 
-            this.kofiLinkLabel.ActiveLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))));
-            this.kofiLinkLabel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.kofiLinkLabel.AutoSize = true;
-            this.kofiLinkLabel.LinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(102)))), ((int)(((byte)(204)))));
-            this.kofiLinkLabel.Location = new System.Drawing.Point(244, 789);
-            this.kofiLinkLabel.Name = "kofiLinkLabel";
-            this.kofiLinkLabel.Size = new System.Drawing.Size(145, 20);
-            this.kofiLinkLabel.TabIndex = 14;
-            this.kofiLinkLabel.TabStop = true;
-            this.kofiLinkLabel.Text = "Support me on Ko-fi";
-            this.kofiLinkLabel.Visible = false;
-            this.kofiLinkLabel.VisitedLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(128)))), ((int)(((byte)(0)))), ((int)(((byte)(128)))));
-            this.kofiLinkLabel.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.KofiLinkLabelLinkClicked);
+            this.sponsorButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.sponsorButton.Location = new System.Drawing.Point(235, 777);
+            this.sponsorButton.Name = "sponsorButton";
+            this.sponsorButton.Size = new System.Drawing.Size(183, 44);
+            this.sponsorButton.TabIndex = 13;
+            this.sponsorButton.Text = "♥ Sponsor";
+            this.sponsorButton.UseVisualStyleBackColor = true;
+            this.sponsorButton.Click += new System.EventHandler(this.SponsorButtonClick);
             // 
             // copyLinkLabel
             // 
@@ -379,10 +334,7 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.Controls.Add(this.copyLinkLabel);
-            this.Controls.Add(this.kofiLinkLabel);
-            this.Controls.Add(this.kofiButton);
-            this.Controls.Add(this.githubLinkLabel);
-            this.Controls.Add(this.githubButton);
+            this.Controls.Add(this.sponsorButton);
             this.Controls.Add(this.planSharedLabel);
             this.Controls.Add(this.planLocationLinkLabel);
             this.Controls.Add(this.planLinkLinkLabel);
@@ -428,10 +380,7 @@
         private System.Windows.Forms.Button sharePlanButton;
         private MyLinkLabel planLinkLinkLabel;
         private System.Windows.Forms.Label planSharedLabel;
-        private System.Windows.Forms.Button githubButton;
-        private MyLinkLabel githubLinkLabel;
-        private System.Windows.Forms.Button kofiButton;
-        private MyLinkLabel kofiLinkLabel;
+        private System.Windows.Forms.Button sponsorButton;
         private MyLinkLabel copyLinkLabel;
         private System.Windows.Forms.ProgressBar indexProgressBar;
     }
