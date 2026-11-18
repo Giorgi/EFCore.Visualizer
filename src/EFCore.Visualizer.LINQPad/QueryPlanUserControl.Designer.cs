@@ -51,7 +51,6 @@
             this.planLinkLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
             this.planSharedLabel = new System.Windows.Forms.Label();
             this.sponsorButton = new System.Windows.Forms.Button();
-            this.copyLinkLabel = new ExecutionPlanVisualizer.MyLinkLabel();
             this.indexProgressBar = new System.Windows.Forms.ProgressBar();
             this.tabControl.SuspendLayout();
             this.mainTabPage.SuspendLayout();
@@ -304,21 +303,6 @@
             this.sponsorButton.UseVisualStyleBackColor = true;
             this.sponsorButton.Click += new System.EventHandler(this.SponsorButtonClick);
             // 
-            // copyLinkLabel
-            // 
-            this.copyLinkLabel.ActiveLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))));
-            this.copyLinkLabel.AutoSize = true;
-            this.copyLinkLabel.LinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(102)))), ((int)(((byte)(204)))));
-            this.copyLinkLabel.Location = new System.Drawing.Point(1126, 13);
-            this.copyLinkLabel.Name = "copyLinkLabel";
-            this.copyLinkLabel.Size = new System.Drawing.Size(43, 20);
-            this.copyLinkLabel.TabIndex = 15;
-            this.copyLinkLabel.TabStop = true;
-            this.copyLinkLabel.Text = "Copy";
-            this.copyLinkLabel.Visible = false;
-            this.copyLinkLabel.VisitedLinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(128)))), ((int)(((byte)(0)))), ((int)(((byte)(128)))));
-            this.copyLinkLabel.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.CopyLinkLabelLinkClicked);
-            // 
             // indexProgressBar
             // 
             this.indexProgressBar.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
@@ -333,7 +317,6 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.Controls.Add(this.copyLinkLabel);
             this.Controls.Add(this.sponsorButton);
             this.Controls.Add(this.planSharedLabel);
             this.Controls.Add(this.planLocationLinkLabel);
@@ -381,7 +364,6 @@
         private MyLinkLabel planLinkLinkLabel;
         private System.Windows.Forms.Label planSharedLabel;
         private System.Windows.Forms.Button sponsorButton;
-        private MyLinkLabel copyLinkLabel;
         private System.Windows.Forms.ProgressBar indexProgressBar;
     }
 }

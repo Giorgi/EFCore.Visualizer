@@ -22,6 +22,7 @@ namespace ExecutionPlanVisualizer
         private readonly ToolTip toolTip = new ToolTip();
 
         // Made here and not in the designer, like the rest of the header's layout.
+        private readonly Button copyLinkButton = new Button { UseVisualStyleBackColor = true, Visible = false };
         private readonly Button starButton = new Button { Text = "Star", UseVisualStyleBackColor = true };
 
         public QueryPlanUserControl()
@@ -45,7 +46,11 @@ namespace ExecutionPlanVisualizer
         {
             // Opening and saving on the left. Sharing and the project's links at the right edge.
             var fileRow = CreateRow(openPlanButton, savePlanButton, planSavedLabel, planLocationLinkLabel);
-            var shareRow = CreateRow(planSharedLabel, planLinkLinkLabel, copyLinkLabel, sharePlanButton, starButton, sponsorButton);
+            var shareRow = CreateRow(planSharedLabel, planLinkLinkLabel, copyLinkButton, sharePlanButton, starButton, sponsorButton);
+
+            // Apart from the Share button: the link and its Copy button are the result of sharing, not more buttons.
+            copyLinkButton.Margin = new Padding(3, 3, 16, 3);
+            copyLinkButton.Click += CopyLinkButtonClick;
 
             var header = new TableLayoutPanel
             {
@@ -140,6 +145,7 @@ namespace ExecutionPlanVisualizer
             SetIcon(openPlanButton, '', logoSize);
             SetIcon(savePlanButton, '', logoSize);
             SetIcon(sharePlanButton, '', logoSize);
+            ShowCopyLinkIcon(copied: false);
 
             try
             {
@@ -164,11 +170,26 @@ namespace ExecutionPlanVisualizer
             else
             {
                 var fileDescription = FileVersionInfo.GetVersionInfo(assocQueryString).FileDescription;
-                openPlanButton.Text = $"Open with {fileDescription}";
+                // Shorter, for the app that most plans open with.
+                openPlanButton.Text = $"Open with {fileDescription?.Replace("SQL Server Management Studio", "SSMS")}";
             }
 
             sharePlanButton.Visible = Session.Features.SharePlanWebsite != null;
-            sharePlanButton.Text = $"Share Plan on {Session.Features.SharePlanWebsite}";
+            // The website without "https://www." and the last "/", which only make the button longer.
+            var website = Session.Features.SharePlanWebsite?.Replace("https://", "").Replace("www.", "").TrimEnd('/');
+            sharePlanButton.Text = $"Share Plan on {website}";
+        }
+
+        /// <summary>The Copy icon, or a check mark once the link is copied. Without the icon font, the same in words.</summary>
+        private void ShowCopyLinkIcon(bool copied)
+        {
+            copyLinkButton.Image?.Dispose();
+            copyLinkButton.Image = null;
+
+            SetIcon(copyLinkButton, copied ? '' : '', sponsorButton.Font.Height);
+
+            copyLinkButton.Text = copyLinkButton.Image == null ? (copied ? "Copied!" : "Copy") : "";
+            toolTip.SetToolTip(copyLinkButton, copied ? "Copied" : "Copy the link");
         }
 
         /// <summary>
@@ -373,28 +394,28 @@ namespace ExecutionPlanVisualizer
             }
 
             planSharedLabel.Visible = true;
-            copyLinkLabel.Text = "Copy";
+            ShowCopyLinkIcon(copied: false);
             planSharedLabel.Text = "Sharing your plan...";
-            copyLinkLabel.Visible = planLinkLinkLabel.Visible = false;
+            copyLinkButton.Visible = planLinkLinkLabel.Visible = false;
 
             try
             {
                 planLinkLinkLabel.Text = await Session.Features.SharePlanAsync(Session.RawPlan, Session.Query);
 
-                copyLinkLabel.Visible = planLinkLinkLabel.Visible = true;
+                copyLinkButton.Visible = planLinkLinkLabel.Visible = true;
                 planSharedLabel.Text = "Plan Shared.";
             }
             catch (Exception exception)
             {
-                copyLinkLabel.Visible = planSharedLabel.Visible = false;
+                copyLinkButton.Visible = planSharedLabel.Visible = false;
                 MessageBox.Show($"Error sharing plan: {exception.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void CopyLinkLabelLinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        private void CopyLinkButtonClick(object sender, EventArgs e)
         {
             Clipboard.SetText(planLinkLinkLabel.Text);
-            copyLinkLabel.Text = "Copied!";
+            ShowCopyLinkIcon(copied: true);
         }
 
         private void PlanLinkLinkLabelLinkClicked(object sender, LinkLabelLinkClickedEventArgs e)

@@ -75,11 +75,20 @@ namespace ExecutionPlanVisualizer
 
         public override async Task<string> SharePlanAsync(string plan, string query)
         {
+            // The address the website's own page posts to (its pastetheplan.min.js), with the same request.
             using var client = new HttpClient();
-            var response = await client.PostAsJsonAsync("https://jeczi7iqj8.execute-api.us-west-2.amazonaws.com/prod/", new { queryplan_xml = plan });
+            var response = await client.PostAsJsonAsync("https://i7is2wx2pd.execute-api.us-west-2.amazonaws.com/id", new { queryplan_xml = plan });
             response.EnsureSuccessStatusCode();
 
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+
+            // A plan the website doesn't take, such as one over its size limit, comes back as an error with a message.
+            if (document.RootElement.TryGetProperty("error", out _))
+            {
+                var message = document.RootElement.TryGetProperty("message", out var text) ? text.GetString() : "The website didn't accept the plan.";
+                throw new InvalidOperationException(message);
+            }
+
             var planId = document.RootElement.GetProperty("id").GetString();
 
             return $"https://www.brentozar.com/pastetheplan/?id={planId}";
