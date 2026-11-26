@@ -1,14 +1,15 @@
 <idea-plugin>
   <id>dev.giorgi.efcore.visualizer</id>
   <name>EFCore Visualizer</name>
-  <vendor url="https://github.com/Giorgi/EFCore.Visualizer">Giorgi Dalakishvili</vendor>
+  <vendor url="https://visualizer.giorgi.dev">Giorgi Dalakishvili</vendor>
   <!-- Shown on the Marketplace and in Settings | Plugins. Adapted from the VS Code extension's README. -->
   <description><![CDATA[
 <p>View the execution plan of an Entity Framework Core query while you debug, without leaving Rider.
 Supports SQL Server, PostgreSQL, Oracle and SQLite.</p>
 
 <p>This is the Rider version of the <a href="https://github.com/Giorgi/EFCore.Visualizer">EFCore Visualizer</a>
-for Visual Studio. It shows the same plan pages.</p>
+for Visual Studio. It shows the same plan pages. <a href="https://visualizer.giorgi.dev">visualizer.giorgi.dev</a>
+has the install links for Visual Studio, VS Code and Rider.</p>
 
 <p><b>Requirements</b></p>
 <ul>

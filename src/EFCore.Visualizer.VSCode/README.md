@@ -4,7 +4,8 @@ View the execution plan of an Entity Framework Core query while you debug, witho
 Supports SQL Server, PostgreSQL, Oracle and SQLite.
 
 This is the VS Code version of the [EFCore Visualizer](https://github.com/Giorgi/EFCore.Visualizer) for
-Visual Studio. It shows the same plan pages.
+Visual Studio. It shows the same plan pages. [visualizer.giorgi.dev](https://visualizer.giorgi.dev) has the install links
+for Visual Studio, VS Code and Rider.
 
 ![A SQL Server execution plan in a VS Code tab, beside the C# code of the paused app](images/sqlserver-plan.png)
 

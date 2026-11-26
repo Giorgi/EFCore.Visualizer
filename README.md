@@ -4,7 +4,7 @@
 
 View Entity Framework Core query plan directly inside Visual Studio, VS Code and JetBrains Rider.
 
-**Jump to:** [Visual Studio](#usage) · [VS Code](#visual-studio-code) · [JetBrains Rider](#jetbrains-rider)
+**Jump to:** [Visual Studio](#usage) · [VS Code](#visual-studio-code) · [JetBrains Rider](#jetbrains-rider) · **Website:** [visualizer.giorgi.dev](https://visualizer.giorgi.dev)
 
 [![Visual Studio Marketplace Version](https://badgen.net/vs-marketplace/v/GiorgiDalakishvili.EFCoreVisualizer?label=Download%20Now&color=purple)](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.EFCoreVisualizer)
 [![Visual Studio Marketplace Downloads](https://badgen.net/vs-marketplace/d/GiorgiDalakishvili.EFCoreVisualizer)](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.EFCoreVisualizer)
@@ -75,7 +75,10 @@ See the VS Code extension's [README](src/EFCore.Visualizer.VSCode/README.md) for
 
 ## JetBrains Rider
 
-The visualizer is also available for Rider. While you debug, click **Visualize Query Plan** at the end of a query's row in **Variables**, **Watches** or the editor's hover popup. The same command is on the Variables toolbar and in the right-click menu. The plan opens in an editor tab, with the same plan pages as in Visual Studio. Each variable gets its own tab, and visualizing it again shows the new plan when the query changed. It requires **Rider 2026.2 or newer** and supports **EF Core 7 or newer**.
+[![JetBrains Marketplace Version](https://img.shields.io/jetbrains/plugin/v/36304?label=Download%20Now&color=purple)](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer)
+[![JetBrains Marketplace Downloads](https://img.shields.io/jetbrains/plugin/d/36304)](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer)
+
+The visualizer is also available for Rider. Install the [EFCore Visualizer plugin](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer) from the JetBrains Marketplace, or search for "EFCore Visualizer" in Rider's **Settings | Plugins | Marketplace**. While you debug, click **Visualize Query Plan** at the end of a query's row in **Variables**, **Watches** or the editor's hover popup. The same command is on the Variables toolbar and in the right-click menu. The plan opens in an editor tab, with the same plan pages as in Visual Studio. Each variable gets its own tab, and visualizing it again shows the new plan when the query changed. It requires **Rider 2026.2 or newer** and supports **EF Core 7 or newer**.
 
 ![The Visualize Query Plan link on an EF Core query, in the editor's hover popup and on its row in Variables](src/EFCore.Visualizer.Rider/images/link-hover-and-variables.png)
 
