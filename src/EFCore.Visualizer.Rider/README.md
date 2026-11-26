@@ -1,5 +1,8 @@
 # EFCore Visualizer for Rider
 
+[![JetBrains Marketplace Version](https://img.shields.io/jetbrains/plugin/v/36304)](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer)
+[![JetBrains Marketplace Downloads](https://img.shields.io/jetbrains/plugin/d/36304)](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer)
+
 View the execution plan of an Entity Framework Core query while you debug, without leaving Rider.
 Supports SQL Server, PostgreSQL, Oracle and SQLite.
 
@@ -22,7 +25,8 @@ Studio. It shows the same plan pages.
 
 ## Installation
 
-In Rider, open **Settings | Plugins | Marketplace**, search for **EFCore Visualizer** and install it.
+In Rider, open **Settings | Plugins | Marketplace**, search for **EFCore Visualizer** and install it. Or install it
+from its [JetBrains Marketplace page](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer).
 
 To install a plugin zip instead: **Settings | Plugins**, the gear icon, **Install Plugin from Disk…**.
 
