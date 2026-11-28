@@ -16,7 +16,7 @@ namespace IQueryableObjectSource;
 /// Both methods return the full path of an HTML file generated in the temp folder and throw on failure.
 /// The caller deletes the file when it no longer needs it.
 /// </summary>
-public static class QueryPlanHelper
+public static partial class QueryPlanHelper
 {
     /// <summary>
     /// Folder that contains the template folders (Common, SqlServer, Postgres, Oracle, SQLite):
@@ -137,7 +137,22 @@ public static class QueryPlanHelper
             "Npgsql.NpgsqlCommand" => new PostgresDatabaseProvider(command),
             "Oracle.ManagedDataAccess.Client.OracleCommand" => new OracleDatabaseProvider(command),
             "Microsoft.Data.Sqlite.SqliteCommand" => new SQLiteDatabaseProvider(command),
-            _ => null
+            _ => GetAdditionalDatabaseProvider(command)
         };
     }
+
+    private static DatabaseProvider GetAdditionalDatabaseProvider(DbCommand command)
+    {
+        DatabaseProvider provider = null;
+        GetAdditionalDatabaseProvider(command, ref provider);
+        return provider;
+    }
+
+    /// <summary>
+    /// Lets a file compiled into this assembly at build time support another database: it implements this method in
+    /// its own part of <see cref="QueryPlanHelper"/> and sets <paramref name="provider"/> when it knows
+    /// <paramref name="command"/>. When no file implements it, the compiler removes the method and its call, and
+    /// <see cref="GetDatabaseProvider"/> returns null for every other command.
+    /// </summary>
+    static partial void GetAdditionalDatabaseProvider(DbCommand command, ref DatabaseProvider provider);
 }
