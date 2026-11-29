@@ -23,6 +23,7 @@
 
   <!-- A source-only package compiled in when the build sets these properties; other builds don't need it. -->
   <ItemGroup Condition="'$(ExtraSourcesPackage)' != ''">
+    <Compile Remove="NoAdditionalProvider.cs" />
     <PackageReference Include="$(ExtraSourcesPackage)" Version="[$(ExtraSourcesVersion)]" PrivateAssets="all" />
   </ItemGroup>
 </Project>

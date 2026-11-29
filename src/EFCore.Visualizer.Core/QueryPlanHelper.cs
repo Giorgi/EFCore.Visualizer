@@ -141,18 +141,10 @@ public static partial class QueryPlanHelper
         };
     }
 
-    private static DatabaseProvider GetAdditionalDatabaseProvider(DbCommand command)
-    {
-        DatabaseProvider provider = null;
-        GetAdditionalDatabaseProvider(command, ref provider);
-        return provider;
-    }
-
     /// <summary>
-    /// Lets a file compiled into this assembly at build time support another database: it implements this method in
-    /// its own part of <see cref="QueryPlanHelper"/> and sets <paramref name="provider"/> when it knows
-    /// <paramref name="command"/>. When no file implements it, the compiler removes the method and its call, and
-    /// <see cref="GetDatabaseProvider"/> returns null for every other command.
+    /// The provider of a database this repository has no provider for, or null. Builds without the extra sources
+    /// package get the implementation in NoAdditionalProvider.cs. With the package, that file is left out, so a package
+    /// that doesn't implement this method fails the build.
     /// </summary>
-    static partial void GetAdditionalDatabaseProvider(DbCommand command, ref DatabaseProvider provider);
+    private static partial DatabaseProvider GetAdditionalDatabaseProvider(DbCommand command);
 }
