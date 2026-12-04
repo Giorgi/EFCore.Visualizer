@@ -59,7 +59,8 @@ app, on your app's connection and transaction:
 * It can't be cancelled. Your app stays paused until the query finishes.
 * The debugger sets no time limit, unlike Visual Studio, where plans that take more than about 5 seconds fail.
   The query is still limited by your app's database command timeout: 30 seconds by default for SQL Server and
-  PostgreSQL.
+  PostgreSQL. If the query takes longer, the warning says so. Raise the timeout, for example with
+  `context.Database.SetCommandTimeout(300)` in the Debug Console, and visualize the query again.
 
 For SQLite, the extension only asks for the estimated plan (`EXPLAIN QUERY PLAN`), so the query doesn't run.
 
