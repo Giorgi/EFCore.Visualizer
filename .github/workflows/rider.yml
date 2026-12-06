@@ -38,6 +38,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # Manual runs build the release zip. Push and pull request runs don't get the package, and a fork's manual
+      # runs go on without it.
+      - name: Extra sources
+        if: github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/extra-sources
+        with:
+          package: ${{ secrets.EXTRA_SOURCES_PACKAGE }}
+          version: ${{ vars.EXTRA_SOURCES_VERSION }}
+          token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+          required: ${{ github.repository == 'Giorgi/EFCore.Visualizer' }}
+
       # Gradle runs on it, and kotlin.jvmToolchain(21) finds it, so the foojay resolver doesn't download another.
       - uses: actions/setup-java@v6
         with:
@@ -86,12 +97,18 @@ jobs:
           if-no-files-found: ignore
 
       # The plugin zip, built against the oldest supported Rider (the one releases are built with).
+      # A zip built without the extra sources package isn't the release zip, so it gets another name.
+      - name: Rename the plugin zip
+        if: matrix.rider == '2026.2.4' && env.ExtraSourcesPackage == ''
+        run: |
+          for zip in build/distributions/*.zip; do mv "$zip" "${zip%.zip}-without-extra-sources.zip"; done
+
       - name: Upload plugin
         if: matrix.rider == '2026.2.4'
         uses: actions/upload-artifact@v7
         with:
           # Upload the zip as-is instead of zipped again. The artifact is named after the file
-          # (efcore-visualizer-rider-<version>.zip).
+          # (efcore-visualizer-rider-<version>.zip, or ...-without-extra-sources.zip).
           archive: false
           path: src/EFCore.Visualizer.Rider/build/distributions/*.zip
           if-no-files-found: error

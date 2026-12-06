@@ -1,0 +1,59 @@
+name: Extra sources
+description: >-
+  Restores a source-only package from a private feed, and sets the variables that make EFCore.Visualizer.Core and
+  IQueryableObjectSource reference it. Only this step gets the feed token: later build steps find the package in
+  NuGet's global packages folder, where anything that runs in the job can read it.
+
+inputs:
+  package:
+    description: Package ID.
+  version:
+    description: Exact package version.
+  token:
+    description: Token that can read the package.
+  required:
+    description: >-
+      Whether a missing setting fails the run. Otherwise the build goes on without the package. A wrong setting (an
+      expired token, a version that doesn't exist) always fails the run.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        PACKAGE: ${{ inputs.package }}
+        VERSION: ${{ inputs.version }}
+        TOKEN: ${{ inputs.token }}
+        REQUIRED: ${{ inputs.required }}
+        OWNER: ${{ github.repository_owner }}
+      run: |
+        if [ -z "$PACKAGE" ] || [ -z "$VERSION" ] || [ -z "$TOKEN" ]; then
+          if [ "$REQUIRED" = true ]; then
+            echo "::error::The extra sources package, version or token isn't set."
+            exit 1
+          fi
+          echo "::warning::Building without the extra sources package."
+          exit 0
+        fi
+        # The mapping makes the package come only from the private feed, never from a nuget.org package of that name.
+        config="$RUNNER_TEMP/extra-sources.config"
+        cat > "$config" <<EOF
+        <configuration>
+          <packageSources>
+            <clear />
+            <add key="nuget" value="https://api.nuget.org/v3/index.json" />
+            <add key="extra" value="https://nuget.pkg.github.com/$OWNER/index.json" />
+          </packageSources>
+          <packageSourceMapping>
+            <packageSource key="nuget"><package pattern="*" /></packageSource>
+            <packageSource key="extra"><package pattern="$PACKAGE" /></packageSource>
+          </packageSourceMapping>
+        </configuration>
+        EOF
+        export ExtraSourcesPackage="$PACKAGE" ExtraSourcesVersion="$VERSION"
+        export NuGetPackageSourceCredentials_extra="Username=$OWNER;Password=$TOKEN;ValidAuthenticationTypes=basic"
+        dotnet restore src/EFCore.Visualizer.Core/EFCore.Visualizer.Core.csproj --configfile "$config" -v q
+        echo "ExtraSourcesPackage=$PACKAGE" >> "$GITHUB_ENV"
+        echo "ExtraSourcesVersion=$VERSION" >> "$GITHUB_ENV"
