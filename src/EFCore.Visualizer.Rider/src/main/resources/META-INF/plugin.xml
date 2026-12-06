@@ -5,7 +5,7 @@
   <!-- Shown on the Marketplace and in Settings | Plugins. Adapted from the VS Code extension's README. -->
   <description><![CDATA[
 <p>View the execution plan of an Entity Framework Core query while you debug, without leaving Rider.
-Supports SQL Server, PostgreSQL, Oracle and SQLite.</p>
+Supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite.</p>
 
 <p>This is the Rider version of the <a href="https://github.com/Giorgi/EFCore.Visualizer">EFCore Visualizer</a>
 for Visual Studio. It shows the same plan pages. <a href="https://visualizer.giorgi.dev">visualizer.giorgi.dev</a>
@@ -41,8 +41,9 @@ place of Rider's <b>Explore</b>: to see the rows, expand the query and then <b>R
 <p>For SQL Server, PostgreSQL and Oracle, the plugin shows the <i>actual</i> plan, so it <b>runs the query</b> in
 your app, on your app's connection and transaction. Getting the plan takes as long as the query, and your app stays
 paused until it finishes. Rider stops evaluations after 1 second by default; while it gets a plan, the plugin
-raises that limit to 30 seconds for the debug session (or keeps yours, if it's higher). For SQLite, the plugin only
-asks for the estimated plan (<code>EXPLAIN QUERY PLAN</code>), so the query doesn't run.</p>
+raises that limit to 30 seconds for the debug session (or keeps yours, if it's higher). For SQLite and MySQL,
+the plugin only asks for the estimated plan (<code>EXPLAIN QUERY PLAN</code> and <code>EXPLAIN FORMAT=JSON</code>), so
+the query doesn't run.</p>
 
 <p><b>When there's no plan</b></p>
 <p>If the plugin can't get the plan, a short warning says why, and the tab shows the query's SQL instead.

@@ -1,7 +1,7 @@
 {
   "name": "vscode-efcore-visualizer",
   "displayName": "EFCore Visualizer",
-  "description": "View the execution plan of an Entity Framework Core query while debugging. SQL Server, PostgreSQL, Oracle and SQLite.",
+  "description": "View the execution plan of an Entity Framework Core query while debugging. SQL Server, PostgreSQL, MySQL, Oracle and SQLite.",
   "version": "1.0.0",
   "publisher": "GiorgiDalakishvili",
   "license": "GPL-3.0-or-later",
@@ -31,6 +31,7 @@
     "execution plan",
     "sql server",
     "postgresql",
+    "mysql",
     "oracle",
     "sqlite",
     "debugger visualizer"

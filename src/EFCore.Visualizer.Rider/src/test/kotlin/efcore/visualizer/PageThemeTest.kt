@@ -28,7 +28,7 @@ class PageThemeTest {
     }
 
     @Test fun everyTemplateIsRewritten() {
-        for (folder in listOf("Common", "SQLite", "SqlServer", "Postgres", "Oracle")) {
+        for (folder in listOf("Common", "SQLite", "SqlServer", "Postgres", "MySQL", "Oracle")) {
             val page = PageTheme.apply(template(folder), dark = true, background = "#1e1f22", foreground = "#bcbec4")
             assertFalse(Regex("""\(prefers-color-scheme""").containsMatchIn(page), "$folder: a prefers-color-scheme was left")
             assertContains(page, "--bg-color:#1e1f22", message = "$folder: the editor colors are missing")

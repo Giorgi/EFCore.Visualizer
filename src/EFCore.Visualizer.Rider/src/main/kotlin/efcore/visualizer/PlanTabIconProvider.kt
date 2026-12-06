@@ -14,6 +14,7 @@ class PlanTabIconProvider : FileIconProvider {
     override fun getIcon(file: VirtualFile, flags: Int, project: Project?): Icon? = when (file.getUserData(PlanDatabase.KEY)) {
         PlanDatabase.POSTGRESQL -> AllIcons.Providers.Postgresql
         PlanDatabase.SQL_SERVER -> AllIcons.Providers.SqlServer
+        PlanDatabase.MYSQL -> AllIcons.Providers.Mysql
         PlanDatabase.SQLITE -> AllIcons.Providers.Sqlite
         PlanDatabase.ORACLE -> AllIcons.Providers.Oracle
         null -> null
