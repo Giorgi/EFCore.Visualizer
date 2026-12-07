@@ -8,7 +8,7 @@ public abstract class BloggingContext : DbContext
     public DbSet<Post> Posts => Set<Post>();
 
     /// <summary>
-    /// The context for <paramref name="database"/>: sqlite, sqlserver, postgres or oracle. Server databases take
+    /// The context for <paramref name="database"/>: sqlite, sqlserver, postgres, oracle, mysql or mysql-oracle. Server databases take
     /// their connection string from <c>ConnectionStrings</c> in <paramref name="configuration"/>.
     /// </summary>
     public static BloggingContext Create(string database, IConfiguration configuration) => database.ToLowerInvariant() switch
@@ -17,7 +17,9 @@ public abstract class BloggingContext : DbContext
         "sqlserver" => new SqlServerBloggingContext(ConnectionString(configuration, "SqlServer")),
         "postgres" => new PostgresBloggingContext(ConnectionString(configuration, "Postgres")),
         "oracle" => new OracleBloggingContext(ConnectionString(configuration, "Oracle")),
-        _ => throw new ArgumentException($"Unknown database \"{database}\". Use sqlite, sqlserver, postgres or oracle.", nameof(database)),
+        "mysql" => new MySqlBloggingContext(ConnectionString(configuration, "MySql")),
+        "mysql-oracle" => new OracleMySqlBloggingContext(ConnectionString(configuration, "MySql")),
+        _ => throw new ArgumentException($"Unknown database \"{database}\". Use sqlite, sqlserver, postgres, oracle, mysql or mysql-oracle.", nameof(database)),
     };
 
     /// <summary>
@@ -85,4 +87,17 @@ public class PostgresBloggingContext(string connectionString) : BloggingContext
 public class OracleBloggingContext(string connectionString) : BloggingContext
 {
     protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseOracle(connectionString);
+}
+
+/// <summary>MySQL with the Pomelo provider, from Microting's fork (Pomelo itself has no EF Core 10 release).</summary>
+public class MySqlBloggingContext(string connectionString) : BloggingContext
+{
+    protected override void OnConfiguring(DbContextOptionsBuilder options) =>
+        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+}
+
+/// <summary>MySQL with Oracle's provider (MySql.EntityFrameworkCore).</summary>
+public class OracleMySqlBloggingContext(string connectionString) : BloggingContext
+{
+    protected override void OnConfiguring(DbContextOptionsBuilder options) => options.UseMySQL(connectionString);
 }

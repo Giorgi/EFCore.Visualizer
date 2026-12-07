@@ -9,7 +9,7 @@ var configuration = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 
-// The database: the first argument, else the "Database" setting. sqlite | sqlserver | postgres | oracle.
+// The database: the first argument, else the "Database" setting. sqlite | sqlserver | postgres | oracle | mysql | mysql-oracle.
 var database = args.FirstOrDefault() ?? configuration["Database"] ?? "sqlite";
 
 using var context = BloggingContext.Create(database, configuration);
