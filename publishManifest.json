@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json.schemastore.org/vsix-publish",
+  "categories": [ "coding", "data", "performance" ],
+  "identity": {
+    "internalName": "EFCoreVisualizer"
+  },
+  "overview": "README.md",
+  "priceCategory": "free",
+  "publisher": "GiorgiDalakishvili",
+  "private": false,
+  "qna": true,
+  "repo": "https://github.com/Giorgi/EFCore.Visualizer",
+  "assetFiles": [
+    { "pathOnDisk": "doc/IconMedium.png", "targetPath": "doc/IconMedium.png" },
+    { "pathOnDisk": "doc/VariableVisualizer.png", "targetPath": "doc/VariableVisualizer.png" },
+    { "pathOnDisk": "doc/SqlServerDarkMode.png", "targetPath": "doc/SqlServerDarkMode.png" },
+    { "pathOnDisk": "doc/SqlServerLightMode.png", "targetPath": "doc/SqlServerLightMode.png" },
+    { "pathOnDisk": "doc/PostgreSQLPlan1.png", "targetPath": "doc/PostgreSQLPlan1.png" },
+    { "pathOnDisk": "doc/PostgreSQLPlan2.png", "targetPath": "doc/PostgreSQLPlan2.png" },
+    { "pathOnDisk": "doc/MySqlLightMode.png", "targetPath": "doc/MySqlLightMode.png" },
+    { "pathOnDisk": "doc/MySqlDarkMode.png", "targetPath": "doc/MySqlDarkMode.png" },
+    { "pathOnDisk": "doc/SQLitePlan.png", "targetPath": "doc/SQLitePlan.png" },
+    { "pathOnDisk": "doc/OraclePlan1.png", "targetPath": "doc/OraclePlan1.png" },
+    { "pathOnDisk": "doc/OraclePlan2.png", "targetPath": "doc/OraclePlan2.png" }
+  ]
+}

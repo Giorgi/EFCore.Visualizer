@@ -1,0 +1,149 @@
+name: Publish VS extension
+
+# Publishes the VSIX to the Visual Studio Marketplace with Trusted Publishing (OIDC), no stored PAT.
+# The Marketplace policy must name this repository and this workflow file (vs-publish.yml),
+# with no environment.
+#
+# Publishing is manual only. To release: set Identity Version in source.extension.vsixmanifest, push a
+# v<version> tag, then Run workflow, choose the tag under "Use workflow from" and tick "publish". A run from
+# a branch, or without "publish", only builds the VSIX.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to the Marketplace (only works when run from a v* tag)"
+        type: boolean
+        default: false
+
+# Two runs from the same tag would race to publish the same version.
+concurrency:
+  group: vs-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  Configuration: Release
+  Vsix: src\EFCore.Visualizer.VS\Vsix\bin\Release\net48\EFCore.Visualizer.vsix
+  Manifest: src\EFCore.Visualizer.VS\Vsix\source.extension.vsixmanifest
+
+jobs:
+  build:
+    name: Build VSIX
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        # Neither job pushes, so the token doesn't stay in .git/config.
+        persist-credentials: false
+
+    # The Marketplace rejects a version it already has, so a release tag must match the manifest.
+    - name: Check tag matches manifest version
+      if: github.ref_type == 'tag'
+      shell: pwsh
+      run: |
+        $version = ([xml](Get-Content $env:Manifest)).PackageManifest.Metadata.Identity.Version
+        $tag = '${{ github.ref_name }}'
+        if ($tag -ne "v$version") {
+          Write-Error "Tag $tag does not match manifest version $version (expected v$version)."
+          exit 1
+        }
+        "Tag $tag matches manifest version $version."
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    # The restore below finds the package in NuGet's global packages folder, where this step put it.
+    - name: Extra sources
+      uses: ./.github/actions/extra-sources
+      with:
+        package: ${{ secrets.EXTRA_SOURCES_PACKAGE }}
+        version: ${{ vars.EXTRA_SOURCES_VERSION }}
+        token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+        required: ${{ inputs.publish }}
+
+    - name: Setup MSBuild
+      uses: microsoft/setup-msbuild@v3
+
+    # The solution's BuildDependency builds IQueryableObjectSource before the VSIX project packs its DLL.
+    - name: Build extension
+      run: msbuild src\EFCore.Visualizer.slnx -restore -p:Configuration=$env:Configuration -v:m
+
+    - name: Upload VSIX
+      uses: actions/upload-artifact@v7
+      with:
+        archive: false
+        path: ${{ env.Vsix }}
+        if-no-files-found: error
+
+  publish:
+    name: Publish to Marketplace
+    needs: build
+    # Only from a tag, so the tag-vs-manifest version check above has run.
+    if: inputs.publish && github.ref_type == 'tag'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+    # For publishManifest.json and the README and images it names.
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Download VSIX
+      uses: actions/download-artifact@v8
+      with:
+        name: EFCore.Visualizer.vsix
+        path: artifacts
+        # A VSIX is a zip file. Keep it as-is instead of extracting its contents.
+        skip-decompress: true
+
+    - name: Find VsixPublisher
+      shell: pwsh
+      run: |
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        $publisher = Join-Path $vs 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe'
+        if (-not (Test-Path $publisher)) { Write-Error "VsixPublisher not found at $publisher"; exit 1 }
+        "VsixPublisher $((Get-Item $publisher).VersionInfo.FileVersion) at $publisher"
+        "VSIX_PUBLISHER=$publisher" >> $env:GITHUB_ENV
+
+    # Trusted Publishing token exchange, done here instead of with VsixPublisher -oidc.
+    # VsixPublisher 18.11 sends the exchange request without an api-version, and the Marketplace
+    # rejects it (VsixPub0047). This follows the final contract as implemented by vsce
+    # (microsoft/vscode-vsce src/oidc.ts): the GitHub OIDC token for audience
+    # marketplace.visualstudio.com is exchanged for a short-lived credential, used like a PAT.
+    - name: Get Marketplace credential
+      shell: pwsh
+      run: |
+        $oidc = Invoke-RestMethod -Method Get `
+          -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=marketplace.visualstudio.com" `
+          -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN"; Accept = 'application/json' }
+        if (-not $oidc.value) { Write-Error "GitHub didn't return an OIDC token."; exit 1 }
+
+        $publisherName = (Get-Content publishManifest.json -Raw | ConvertFrom-Json).publisher
+        $exchange = Invoke-RestMethod -Method Post `
+          -Uri 'https://marketplace.visualstudio.com/_apis/gallery/token?api-version=7.2-preview.1' `
+          -Headers @{ Authorization = "FederatedToken $($oidc.value)"; Accept = 'application/json'; 'X-Market-CI-Provider' = 'github-actions' } `
+          -ContentType 'application/json' `
+          -Body (@{ publisherName = $publisherName } | ConvertTo-Json)
+        if (-not $exchange.credential) { Write-Error "The Marketplace token exchange returned no credential."; exit 1 }
+
+        "::add-mask::$($exchange.credential)"
+        "MARKETPLACE_CREDENTIAL=$($exchange.credential)" >> $env:GITHUB_ENV
+        "Got a Marketplace credential for publisher $publisherName."
+
+    - name: Publish
+      shell: pwsh
+      run: |
+        $vsix = Get-ChildItem artifacts -Recurse -File -Filter *.vsix | Select-Object -First 1
+        if (-not $vsix) { Write-Error "No .vsix found in the downloaded artifact."; exit 1 }
+        & $env:VSIX_PUBLISHER publish -payload $vsix.FullName -publishManifest publishManifest.json -personalAccessToken $env:MARKETPLACE_CREDENTIAL
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
