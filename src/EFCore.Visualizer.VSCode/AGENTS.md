@@ -175,7 +175,17 @@ special characters; the theme; which variables get the menu item; and tab reuse 
 `refit.js` after its own scripts and that it's valid; how they behave in the page (tabs, refit, expanded nodes) is
 only checked by hand.
 
-The SQL Server, PostgreSQL and Oracle pages aren't covered by the tests (the sample app uses SQLite only).
+`databases.test.ts` covers the server databases. It runs only when `EFCORE_VISUALIZER_TEST_DATABASE` names one
+(`sqlserver`, `postgres`, `oracle`, `mysql` or `mysql-oracle`), and then the rest of the suite doesn't run. It
+debugs the sample app on that database, opens the plans of `query`, `recentPosts`, `postsPerTopic` and
+`activeBlogs` with the command, and checks each page for the database's template, plan format and a table the
+query reads (not an index: the optimizer may choose a scan). On MySQL without the extra sources package it checks
+the SQL fallback instead (`EFCORE_VISUALIZER_TEST_MYSQL_PLANS=true` when the helper was built with it). It saves
+the pages, with their scripts and styles, into `EFCORE_VISUALIZER_TEST_OUTPUT` and, on Linux, screenshots of
+VS Code (ImageMagick's `import`). `.github/workflows/vscode-databases.yml` runs it for each database in Docker,
+apart from `vscode.yml`, and uploads that folder as the artifact `database-pages-<database>`. Locally, start the
+database, set its `ConnectionStrings__<name>` and run e.g.
+`EFCORE_VISUALIZER_TEST_DATABASE=postgres npm test --ignore-scripts`.
 
 ## Not supported yet: netcoredbg
 

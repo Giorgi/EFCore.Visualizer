@@ -1,0 +1,110 @@
+name: VS Code extension (databases)
+
+# The VS Code extension against each server database, in Docker: SQL Server, PostgreSQL, Oracle and MySQL (with
+# Pomelo and with Oracle's provider). For each, src/test/suite/databases.test.ts debugs the sample app, opens the
+# plans of a few queries with the Visualize Query Plan command and checks them. Every job uploads the pages (open
+# them in a browser) and screenshots of VS Code showing them, as the artifact database-pages-<database>.
+#
+# Separate from vscode.yml (the SQLite tests), so the two run side by side and report separately. Without the
+# extra sources package there's no MySQL provider, so on MySQL the test checks that the SQL is shown instead.
+
+on:
+  # main only gets commits already tested on develop (or in a pull request), so pushes to it don't run this again.
+  push:
+    branches-ignore: [ main ]
+    paths: [ 'src/EFCore.Visualizer.VSCode/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/vscode-databases.yml' ]
+  pull_request:
+    paths: [ 'src/EFCore.Visualizer.VSCode/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/vscode-databases.yml' ]
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [ sqlserver, postgres, oracle, mysql, mysql-oracle ]
+    name: ${{ matrix.database }}
+    env:
+      EFCORE_VISUALIZER_TEST_DATABASE: ${{ matrix.database }}
+      EFCORE_VISUALIZER_TEST_OUTPUT: ${{ github.workspace }}/database-pages
+    defaults:
+      run:
+        working-directory: src/EFCore.Visualizer.VSCode
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The connection strings are the sample app's ConnectionStrings__<name> environment variables. The passwords
+      # only exist for this job.
+      - name: Start the database
+        run: |
+          case "$EFCORE_VISUALIZER_TEST_DATABASE" in
+            sqlserver)
+              password="Efv-$(openssl rand -hex 12)"
+              echo "::add-mask::$password"
+              docker run -d --name db -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -p 1433:1433 \
+                mcr.microsoft.com/mssql/server:2022-latest
+              echo "ConnectionStrings__SqlServer=Server=localhost;Database=EFCoreVisualizerSample;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+              ;;
+            postgres)
+              docker run -d --name db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
+              echo "ConnectionStrings__Postgres=Host=localhost;Database=efcore_visualizer_sample;Username=postgres;Password=postgres" >> "$GITHUB_ENV"
+              ;;
+            oracle)
+              docker run -d --name db -e ORACLE_RANDOM_PASSWORD=yes -e APP_USER=efv_sample -e APP_USER_PASSWORD=efv_sample \
+                -p 1521:1521 gvenzl/oracle-free:23-slim-faststart
+              echo "ConnectionStrings__Oracle=User Id=efv_sample;Password=efv_sample;Data Source=localhost:1521/FREEPDB1" >> "$GITHUB_ENV"
+              ;;
+            mysql|mysql-oracle)
+              docker run -d --name db -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8.4
+              echo "ConnectionStrings__MySql=Server=localhost;Database=efcore_visualizer_sample;User Id=root;Password=root" >> "$GITHUB_ENV"
+              ;;
+          esac
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run pretest
+
+      # Runs the sample app until the database accepts it (a server can take a minute or two to start). It creates
+      # and fills the database, so the debugged run in the test only queries it.
+      - name: Wait for the database
+        run: |
+          for attempt in $(seq 1 60); do
+            if dotnet ../../samples/SampleApp/bin/Debug/net10.0/SampleApp.dll "$EFCORE_VISUALIZER_TEST_DATABASE"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs db | tail -50
+          exit 1
+
+      # ImageMagick's import takes the screenshots.
+      - name: Install ImageMagick
+        run: command -v import || (sudo apt-get update -q && sudo apt-get install -y -q imagemagick)
+
+      # A virtual display big enough to read the plans in the screenshots.
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run test --ignore-scripts
+
+      - name: Upload pages and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-pages-${{ matrix.database }}
+          path: database-pages
+          if-no-files-found: warn
+
+      - name: Database log
+        if: failure()
+        run: docker logs db 2>&1 | tail -100

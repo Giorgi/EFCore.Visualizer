@@ -1,4 +1,5 @@
 import * as cp from 'child_process';
+import * as fs from 'fs';
 import * as path from 'path';
 import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
 
@@ -24,6 +25,12 @@ async function main(): Promise<void> {
   );
   if (install.status !== 0) {
     throw new Error(`Failed to install ms-dotnettools.csharp (exit ${install.status})`);
+  }
+
+  // The database tests take screenshots of VS Code: open it maximized, so the plan is shown at full size.
+  if (process.env.EFCORE_VISUALIZER_TEST_DATABASE) {
+    fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
+    fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify({ 'window.newWindowDimensions': 'maximized' }));
   }
 
   await runTests({
