@@ -62,8 +62,6 @@ jobs:
     - name: Extra sources
       uses: ./.github/actions/extra-sources
       with:
-        package: ${{ secrets.EXTRA_SOURCES_PACKAGE }}
-        version: ${{ vars.EXTRA_SOURCES_VERSION }}
         token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
         required: ${{ inputs.publish }}
 

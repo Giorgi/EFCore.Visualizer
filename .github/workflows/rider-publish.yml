@@ -55,7 +55,6 @@ jobs:
       require-extra-sources: ${{ inputs.publish }}
     # Not "inherit": the Marketplace token stays out of these jobs.
     secrets:
-      EXTRA_SOURCES_PACKAGE: ${{ secrets.EXTRA_SOURCES_PACKAGE }}
       EXTRA_SOURCES_TOKEN: ${{ secrets.EXTRA_SOURCES_TOKEN }}
 
   publish:

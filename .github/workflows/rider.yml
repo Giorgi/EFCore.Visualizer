@@ -16,12 +16,10 @@ on:
         type: boolean
         default: false
       require-extra-sources:
-        description: Fail when an extra sources setting is missing.
+        description: Fail when the extra sources token is missing.
         type: boolean
         default: false
     secrets:
-      EXTRA_SOURCES_PACKAGE:
-        required: false
       EXTRA_SOURCES_TOKEN:
         required: false
 
@@ -61,8 +59,6 @@ jobs:
         if: inputs.extra-sources
         uses: ./.github/actions/extra-sources
         with:
-          package: ${{ secrets.EXTRA_SOURCES_PACKAGE }}
-          version: ${{ vars.EXTRA_SOURCES_VERSION }}
           token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
           required: ${{ inputs.require-extra-sources }}
 
@@ -120,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           # Upload the zip as-is instead of zipped again. The artifact is named after the file
-          # (efcore-visualizer-rider-<version>.zip, or ...-without-extra-sources.zip).
+          # (efcore-visualizer-rider-<version>.zip).
           archive: false
           path: src/EFCore.Visualizer.Rider/build/distributions/*.zip
           if-no-files-found: error

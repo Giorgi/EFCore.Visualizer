@@ -21,8 +21,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="7.0.0" />
   </ItemGroup>
 
-  <!-- A source-only package compiled in when the build sets these properties; other builds don't need it. -->
-  <ItemGroup Condition="'$(ExtraSourcesPackage)' != '' and '$(ExtraSourcesVersion)' != ''">
+  <!-- A source-only package compiled in when the build sets ExtraSources=true; other builds don't need it. -->
+  <Import Project="..\ExtraSources.props" />
+  <ItemGroup Condition="'$(ExtraSources)' == 'true'">
     <Compile Remove="NoAdditionalProvider.cs" />
     <PackageReference Include="$(ExtraSourcesPackage)" Version="[$(ExtraSourcesVersion)]" PrivateAssets="all" />
   </ItemGroup>
