@@ -1,0 +1,174 @@
+name: VS Code extension (databases)
+
+# The VS Code extension against the server databases that GitHub's Windows image has: SQL Server (LocalDB),
+# PostgreSQL and MySQL (with Microting's provider and with Oracle's provider). For each,
+# src/test/suite/databases.test.ts debugs the sample app, opens the plans of a few queries with the Visualize Query
+# Plan command and checks them. Every job uploads the pages (open them in a browser) and screenshots of VS Code
+# showing them, as the artifact database-pages-<database>.
+#
+# Windows only: on Linux and macOS a debugger evaluation can't read from the network (see databases.test.ts), so
+# these plans don't work there at all. Windows runners can't run Linux containers, so Oracle, which the image
+# doesn't have, isn't tested here.
+#
+# Separate from vscode.yml (the SQLite tests, on Linux), so the two run side by side and report separately.
+#
+# The MySQL jobs build with the extra sources package (the MySQL provider) and require MySQL plans. Only they get the
+# feed token: the other jobs, and the other CI workflows, run third-party code (npm, NuGet and Gradle packages) that
+# doesn't need it. Pull requests from forks get no secrets, so there the MySQL jobs build without the package and
+# check the fallback instead: the SQL, with a warning that the provider isn't supported.
+
+on:
+  # main only gets commits already tested on develop (or in a pull request), so pushes to it don't run this again.
+  push:
+    branches-ignore: [ main ]
+    paths: [ 'src/EFCore.Visualizer.VSCode/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/vscode-databases.yml' ]
+  pull_request:
+    paths: [ 'src/EFCore.Visualizer.VSCode/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/vscode-databases.yml' ]
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [ sqlserver, postgres, mysql, mysql-oracle ]
+    name: ${{ matrix.database }}
+    env:
+      EFCORE_VISUALIZER_TEST_DATABASE: ${{ matrix.database }}
+      EFCORE_VISUALIZER_TEST_OUTPUT: ${{ github.workspace }}\database-pages
+    defaults:
+      run:
+        shell: pwsh
+        # The checkout mapped to a drive letter (the first step): the runner's own path is long enough for paths
+        # inside .vscode-test to pass 260 characters, which breaks the C# extension's install and its debugger.
+        working-directory: W:\src\EFCore.Visualizer.VSCode
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Map the checkout to drive W
+        working-directory: ${{ github.workspace }}
+        run: 'subst W: "$env:GITHUB_WORKSPACE"'
+
+      # Each database is installed on the image but not running. The connection strings are the sample app's
+      # ConnectionStrings__<name> environment variables.
+      - name: Start the database
+        run: |
+          switch ($env:EFCORE_VISUALIZER_TEST_DATABASE) {
+            'sqlserver' {
+              $localdb = (Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue).Source
+              if (-not $localdb) {
+                $localdb = (Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Recurse -Filter SqlLocalDB.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+              }
+              if (-not $localdb) { throw 'SqlLocalDB.exe not found' }
+              & $localdb start MSSQLLocalDB
+              if ($LASTEXITCODE) { throw "SqlLocalDB failed ($LASTEXITCODE)" }
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__SqlServer=Server=(localdb)\MSSQLLocalDB;Database=EFCoreVisualizerSample;Trusted_Connection=True;TrustServerCertificate=True'
+            }
+            'postgres' {
+              # The image's PostgreSQL: user postgres, password root.
+              Set-Service postgresql-x64-17 -StartupType Manual
+              Start-Service postgresql-x64-17
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__Postgres=Host=localhost;Database=efcore_visualizer_sample;Username=postgres;Password=root'
+            }
+            { $_ -in 'mysql', 'mysql-oracle' } {
+              # A new server with its own data folder, and root without a password.
+              $mysqld = (Get-Command mysqld.exe -ErrorAction SilentlyContinue).Source
+              if (-not $mysqld) {
+                $mysqld = (Get-ChildItem 'C:\Program Files\MySQL' -Recurse -Filter mysqld.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+              }
+              if (-not $mysqld) { throw 'mysqld.exe not found' }
+              $data = Join-Path $env:RUNNER_TEMP 'mysql-data'
+              & $mysqld --initialize-insecure "--datadir=$data"
+              if ($LASTEXITCODE) { throw "mysqld --initialize-insecure failed ($LASTEXITCODE)" }
+              Start-Process $mysqld -ArgumentList "--datadir=$data", '--port=3307' -WindowStyle Hidden
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__MySql=Server=localhost;Port=3307;Database=efcore_visualizer_sample;User Id=root;Password='
+            }
+          }
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # Before the helper is built (npm run pretest), which then compiles the package in. Its later restores find the
+      # package in NuGet's global packages folder.
+      - name: Extra sources
+        if: startsWith(matrix.database, 'mysql')
+        uses: ./.github/actions/extra-sources
+        with:
+          token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+      - name: Require MySQL plans
+        if: env.ExtraSources == 'true'
+        run: Add-Content $env:GITHUB_ENV 'EFCORE_VISUALIZER_TEST_MYSQL_PLANS=true'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run pretest
+
+      # Runs the sample app until the database accepts it. It creates and fills the database, so the debugged run
+      # in the test only queries it.
+      - name: Wait for the database
+        run: |
+          for ($attempt = 1; $attempt -le 60; $attempt++) {
+            dotnet ..\..\samples\SampleApp\bin\Debug\net10.0\SampleApp.dll $env:EFCORE_VISUALIZER_TEST_DATABASE
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          exit 1
+
+      # The runner's screen is 1024x768, too small to read the plans in the screenshots. Set-DisplayResolution
+      # exists on some Windows Server images; otherwise ChangeDisplaySettings does it.
+      - name: Set the screen to 1920x1080
+        run: |
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
+            Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          } else {
+            Add-Type -TypeDefinition @'
+          using System.Runtime.InteropServices;
+          public static class Display {
+              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+              public struct DEVMODE {
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+                  public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+                  public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+                  public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+                  public short dmLogPixels;
+                  public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+                  public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2;
+                  public int dmPanningWidth, dmPanningHeight;
+              }
+              [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE devMode);
+              [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern int ChangeDisplaySettings(ref DEVMODE devMode, int flags);
+              public static int Set(int width, int height) {
+                  var mode = new DEVMODE();
+                  mode.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+                  EnumDisplaySettings(null, -1, ref mode); // the current settings
+                  mode.dmPelsWidth = width;
+                  mode.dmPelsHeight = height;
+                  mode.dmFields = 0x80000 | 0x100000; // DM_PELSWIDTH | DM_PELSHEIGHT
+                  return ChangeDisplaySettings(ref mode, 0);
+              }
+          }
+          '@
+            $result = [Display]::Set(1920, 1080)
+            if ($result -ne 0) { Write-Output "::warning::ChangeDisplaySettings returned $result; screenshots stay at the runner's size." }
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          "Screen: $([System.Windows.Forms.SystemInformation]::VirtualScreen.Size)"
+
+      - run: npm run test --ignore-scripts
+
+      - name: Upload pages and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-pages-${{ matrix.database }}
+          path: database-pages
+          if-no-files-found: warn

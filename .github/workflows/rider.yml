@@ -8,11 +8,26 @@ on:
   pull_request:
     paths: [ 'src/EFCore.Visualizer.Rider/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/rider.yml' ]
   workflow_dispatch:
+  # rider-publish.yml runs these jobs with the extra sources package, then publishes the zip.
+  workflow_call:
+    inputs:
+      extra-sources:
+        description: Build with the extra sources package.
+        type: boolean
+        default: false
+      require-extra-sources:
+        description: Fail when the extra sources token is missing.
+        type: boolean
+        default: false
+    secrets:
+      EXTRA_SOURCES_TOKEN:
+        required: false
 
-# A newer push to the same branch or pull request cancels the run it replaces.
+# A newer push to the same branch or pull request cancels the run it replaces. A different group when called, so it
+# doesn't wait for (or cancel) the caller, whose own group would otherwise be the same.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.extra-sources && 'release' || 'ci' }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.extra-sources }}
 
 jobs:
   test:
@@ -37,6 +52,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+
+      # Only when rider-publish.yml runs these jobs. CI builds the public code alone, the same for every push and
+      # pull request (a fork's pull requests get no secrets).
+      - name: Extra sources
+        if: inputs.extra-sources
+        uses: ./.github/actions/extra-sources
+        with:
+          token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+          required: ${{ inputs.require-extra-sources }}
 
       # Gradle runs on it, and kotlin.jvmToolchain(21) finds it, so the foojay resolver doesn't download another.
       - uses: actions/setup-java@v6
@@ -85,7 +109,8 @@ jobs:
             src/EFCore.Visualizer.Rider/.intellijPlatform/sandbox/*/*/log-test
           if-no-files-found: ignore
 
-      # The plugin zip, built against the oldest supported Rider (the one releases are built with).
+      # The plugin zip, built against the oldest supported Rider (the one releases are built with). rider-publish.yml
+      # publishes this artifact.
       - name: Upload plugin
         if: matrix.rider == '2026.2.4'
         uses: actions/upload-artifact@v7

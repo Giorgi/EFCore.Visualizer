@@ -4,7 +4,7 @@
 [![JetBrains Marketplace Downloads](https://img.shields.io/jetbrains/plugin/d/36304)](https://plugins.jetbrains.com/plugin/36304-efcore-visualizer)
 
 View the execution plan of an Entity Framework Core query while you debug, without leaving Rider.
-Supports SQL Server, PostgreSQL, Oracle and SQLite.
+Supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite.
 
 This is the Rider version of the [EFCore Visualizer](https://github.com/Giorgi/EFCore.Visualizer) for Visual
 Studio. It shows the same plan pages. [visualizer.giorgi.dev](https://visualizer.giorgi.dev) has the install links for
@@ -71,7 +71,8 @@ your app's connection and transaction:
 * The query is also limited by your app's database command timeout: 30 seconds by default for SQL Server and
   PostgreSQL.
 
-For SQLite, the plugin only asks for the estimated plan (`EXPLAIN QUERY PLAN`), so the query doesn't run.
+For SQLite and MySQL, the plugin only asks for the estimated plan (`EXPLAIN QUERY PLAN` and `EXPLAIN FORMAT=JSON`), so
+the query doesn't run.
 
 ## When there's no plan
 

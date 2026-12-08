@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net6</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
   </PropertyGroup>
 
   <!--
@@ -17,5 +18,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="7.0.0" />
     <PackageReference Include="Microsoft.VisualStudio.DebuggerVisualizers" Version="17.6.1032901" />
+  </ItemGroup>
+
+  <!-- A source-only package compiled in when the build sets ExtraSources=true; other builds don't need it. -->
+  <Import Project="..\..\ExtraSources.props" />
+  <ItemGroup Condition="'$(ExtraSources)' == 'true'">
+    <Compile Remove="..\..\EFCore.Visualizer.Core\NoAdditionalProvider.cs" />
+    <PackageReference Include="$(ExtraSourcesPackage)" Version="[$(ExtraSourcesVersion)]" PrivateAssets="all" />
   </ItemGroup>
 </Project>

@@ -16,7 +16,7 @@ namespace IQueryableObjectSource;
 /// Both methods return the full path of an HTML file generated in the temp folder and throw on failure.
 /// The caller deletes the file when it no longer needs it.
 /// </summary>
-public static class QueryPlanHelper
+public static partial class QueryPlanHelper
 {
     /// <summary>
     /// Folder that contains the template folders (Common, SqlServer, Postgres, Oracle, SQLite):
@@ -137,7 +137,14 @@ public static class QueryPlanHelper
             "Npgsql.NpgsqlCommand" => new PostgresDatabaseProvider(command),
             "Oracle.ManagedDataAccess.Client.OracleCommand" => new OracleDatabaseProvider(command),
             "Microsoft.Data.Sqlite.SqliteCommand" => new SQLiteDatabaseProvider(command),
-            _ => null
+            _ => GetAdditionalDatabaseProvider(command)
         };
     }
+
+    /// <summary>
+    /// The provider of a database this repository has no provider for, or null. Builds without the extra sources
+    /// package get the implementation in NoAdditionalProvider.cs. With the package, that file is left out, so a package
+    /// that doesn't implement this method fails the build.
+    /// </summary>
+    private static partial DatabaseProvider GetAdditionalDatabaseProvider(DbCommand command);
 }

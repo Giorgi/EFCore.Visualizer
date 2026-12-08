@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    The source-only package that a build with ExtraSources=true compiles in (the publish workflows; CI never does).
+    Pinned here so each tag records which version it was built with. A build can set these properties itself to try
+    another version.
+  -->
+  <PropertyGroup>
+    <ExtraSourcesPackage Condition="'$(ExtraSourcesPackage)' == ''">EFCore.Visualizer.ExtraSources</ExtraSourcesPackage>
+    <ExtraSourcesVersion Condition="'$(ExtraSourcesVersion)' == ''">1.0.1</ExtraSourcesVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,88 @@
+name: Publish Rider plugin
+
+# Publishes the Rider plugin to the JetBrains Marketplace. The upload needs a Marketplace token (your Marketplace
+# profile > My Tokens) in the repository secret JETBRAINS_MARKETPLACE_TOKEN; only the publish job gets it.
+#
+# Publishing is manual only. To release: set "version" in src/EFCore.Visualizer.Rider/build.gradle.kts, push a
+# rider-v<version> tag, then Run workflow, choose the tag under "Use workflow from" and tick "publish". A run from
+# a branch, or without "publish", only tests and builds the zip. JetBrains reviews each upload before it appears.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to the JetBrains Marketplace (only works when run from a rider-v* tag)"
+        type: boolean
+        default: false
+
+# Two runs from the same tag would race to publish the same version.
+concurrency:
+  group: rider-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The Marketplace rejects a version it already has, so a release tag must match build.gradle.kts.
+  check-tag:
+    name: Check tag matches the plugin version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout repository
+      if: github.ref_type == 'tag'
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Check tag
+      if: github.ref_type == 'tag'
+      run: |
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/EFCore.Visualizer.Rider/build.gradle.kts)
+        if [ "$GITHUB_REF_NAME" != "rider-v$version" ]; then
+          echo "::error::Tag $GITHUB_REF_NAME does not match the plugin version $version (expected rider-v$version)."
+          exit 1
+        fi
+        echo "Tag $GITHUB_REF_NAME matches the plugin version $version."
+
+  # The CI jobs (tests and Plugin Verifier on the oldest and newest Rider), with the extra sources package.
+  test:
+    needs: check-tag
+    uses: ./.github/workflows/rider.yml
+    permissions:
+      contents: read
+    with:
+      extra-sources: true
+      require-extra-sources: ${{ inputs.publish }}
+    # Not "inherit": the Marketplace token stays out of these jobs.
+    secrets:
+      EXTRA_SOURCES_TOKEN: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+
+  publish:
+    name: Publish to the JetBrains Marketplace
+    needs: test
+    # Only from a tag, so the tag-vs-version check has run.
+    if: inputs.publish && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+    # The zip the 2026.2.4 job built (against the oldest supported Rider). The artifact is named after the file.
+    - name: Download plugin
+      uses: actions/download-artifact@v8
+      with:
+        pattern: efcore-visualizer-rider-*.zip
+        path: artifacts
+        # The plugin is a zip file. Keep it as-is instead of extracting its contents.
+        skip-decompress: true
+
+    - name: Publish
+      env:
+        TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+      run: |
+        if [ -z "$TOKEN" ]; then echo "::error::The JETBRAINS_MARKETPLACE_TOKEN secret isn't set."; exit 1; fi
+        zips=$(find artifacts -type f -name 'efcore-visualizer-rider-*.zip')
+        if [ "$(echo "$zips" | grep -c .)" != 1 ]; then echo "::error::Expected one plugin zip, found: $zips"; exit 1; fi
+        echo "Uploading $(basename "$zips")"
+        curl --fail-with-body -sS --header "Authorization: Bearer $TOKEN" \
+          -F xmlId=dev.giorgi.efcore.visualizer -F "file=@$zips" \
+          https://plugins.jetbrains.com/api/updates/upload

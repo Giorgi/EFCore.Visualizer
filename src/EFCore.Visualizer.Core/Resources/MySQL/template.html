@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>MySql Query Plan</title>
+    <link rel="stylesheet" href="../Common/treeflex.css">
+    <link rel="stylesheet" href="../Common/highlight.css">
+    <link rel="stylesheet" media="(prefers-color-scheme: dark)" href="../Common/highlight.dark.min.css">
+    <!-- Add highlight.js core and SQL language -->
+    <script type="text/javascript" src="../Common/highlight.min.js"></script>
+    <script type="text/javascript" src="../Common/highlight.sql.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #2d3748;
+            --tooltip-text-color: #4a5568;
+            --border-color: steelblue;
+            --node-bg: white;
+            --node-hover-bg: rgba(70, 130, 180, 0.1);
+            --tooltip-bg: white;
+            --tooltip-border: #e2e8f0;
+            --title-bg: #ededed;
+            --divider-color: #edf2f7;
+            --label-color: #718096;
+            --index-color: #22c55e;
+            --keyword-color: #880000;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #1a1a1a;
+                --text-color: #e2e8f0;
+                --tooltip-text-color: #e2e8f0;
+                --border-color: #4a9eff;
+                --node-bg: #2d2d2d;
+                --node-hover-bg: rgba(74, 158, 255, 0.1);
+                --tooltip-bg: #2d2d2d;
+                --tooltip-border: #4a4a4a;
+                --title-bg: #363636;
+                --divider-color: #404040;
+                --label-color: #94a3b8;
+                --index-color: #4ade80;
+                --keyword-color: #ff7b72;
+                --shadow-color: rgba(0, 0, 0, 0.4);
+            }
+        }
+
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        /* Each node carries its tooltip content; the script shows it in one floating element next to the node. */
+        .tf-nc .tooltip {
+            display: none;
+        }
+
+        .floating-tooltip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+            pointer-events: none;
+            background: var(--tooltip-bg);
+            border: 1px solid var(--tooltip-border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            width: max-content;
+            max-width: min(480px, calc(100vw - 16px));
+            overflow-wrap: anywhere;
+            box-shadow: 0 4px 6px -1px var(--shadow-color);
+            z-index: 1000;
+        }
+
+        .floating-tooltip.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .tooltip-content {
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .tooltip-content div {
+            margin: 4px 0;
+            color: var(--tooltip-text-color);
+        }
+
+        .tf-nc:hover {
+            z-index: 100;
+        }
+
+        .title-wrapper {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            background-color: var(--title-bg);
+            padding: 8px;
+            border-radius: 5px;
+        }
+
+        .tf-nc .title {
+            display: inline-block;
+        }
+
+        .tf-nc .node-details {
+            display: block;
+        }
+
+        .tf-custom .tf-nc:before,
+        .tf-custom .tf-nc:after {
+            border-left-color: var(--border-color);
+        }
+
+        .tf-custom li li:before {
+            border-top-color: var(--border-color);
+        }
+
+        .tf-custom .tf-nc {
+            padding: 0px;
+            border: .0625em solid var(--border-color);
+            border-radius: 5px;
+            max-width: 400px;
+            word-wrap: break-word;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            flex-direction: column;
+            background-color: var(--node-bg);
+        }
+
+        .tf-custom .tf-nc:hover {
+            background-color: var(--node-hover-bg);
+            transform: scale(1.02);
+            box-shadow: 0 2px 4px var(--shadow-color);
+        }
+
+        .indicator {
+            margin-right: 8px;
+            color: var(--border-color);
+            font-weight: bold;
+        }
+
+        .tf-custom li.collapsed>ul {
+            display: none;
+        }
+
+        .tf-custom li.collapsed>.tf-nc::after {
+            display: none;
+        }
+
+        .tf-tree {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            display: flex;
+            justify-content: center;
+        }
+
+        .node-details {
+            padding: 6px 16px;
+            text-align: left;
+            background: var(--node-bg);
+            border-radius: 0 0 8px 8px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .node-details div {
+            display: flex;
+            justify-content: space-between;
+            margin: 2px 0;
+            color: var(--text-color);
+            gap: 5px;
+            font-weight: 600;
+            text-align: right;
+			align-items: center;
+            width: 100%;
+        }
+
+        .node-details div::before {
+            content: attr(data-label);
+            color: var(--label-color);
+            font-weight: 600;
+            min-width: max-content;
+            flex-shrink: 0;
+        }
+
+        .node-details b {
+            color: var(--text-color);
+            font-weight: 600;
+        }
+
+        .node-details div:not(:last-child) {
+            border-bottom: 1px solid var(--divider-color);
+            padding-bottom: 6px;
+        }
+
+        .node-details div[data-label="Index:"] {
+            color: var(--index-color);
+            font-weight: 600;
+        }
+
+        .node-details pre {
+            margin: 0;
+            width: 100%;
+        }
+
+        .node-details pre code {
+            font-size: 12px;
+            padding: 4px 6px;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+            white-space: pre-wrap;
+        }
+
+        .hljs-keyword {
+            color: var(--keyword-color);
+            text-transform: uppercase;
+        }
+
+        .hljs-built_in {
+            text-transform: uppercase;
+        }
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            hljs.highlightAll();
+
+            const tooltip = document.createElement('div');
+            tooltip.className = 'floating-tooltip tooltip-content';
+            document.body.appendChild(tooltip);
+
+            // Right of the node if it fits, else left, else below or above; always inside the window.
+            function placeTooltip(node) {
+                const gap = 8;
+                const rect = node.getBoundingClientRect();
+                const width = tooltip.offsetWidth;
+                const height = tooltip.offsetHeight;
+                // clientWidth/clientHeight leave out the scrollbars; innerWidth/innerHeight don't.
+                const viewportWidth = document.documentElement.clientWidth;
+                const viewportHeight = document.documentElement.clientHeight;
+                const clamp = (value, max) => Math.max(gap, Math.min(value, max - gap));
+
+                let left, top;
+                if (rect.right + gap + width <= viewportWidth - gap) {
+                    left = rect.right + gap;
+                    top = rect.top;
+                } else if (rect.left - gap - width >= gap) {
+                    left = rect.left - gap - width;
+                    top = rect.top;
+                } else {
+                    left = rect.left;
+                    top = rect.bottom + gap + height <= viewportHeight - gap ? rect.bottom + gap : rect.top - gap - height;
+                }
+
+                tooltip.style.left = clamp(left, viewportWidth - width) + 'px';
+                tooltip.style.top = clamp(top, viewportHeight - height) + 'px';
+            }
+
+            let hoveredNode = null;
+            const hideTooltip = () => {
+                hoveredNode = null;
+                tooltip.classList.remove('visible');
+            };
+            // The tooltip is fixed to the window, so it has to follow the node when the page scrolls.
+            // Collapsing a node or resizing the window moves the nodes too.
+            const followNode = () => hoveredNode && placeTooltip(hoveredNode);
+            window.addEventListener('scroll', followNode, true);
+            window.addEventListener('resize', followNode);
+
+            document.querySelectorAll('.tf-nc').forEach(node => {
+                const content = node.querySelector(':scope > .tooltip .tooltip-content');
+                if (content) {
+                    node.addEventListener('mouseenter', () => {
+                        hoveredNode = node;
+                        tooltip.innerHTML = content.innerHTML;
+                        placeTooltip(node);
+                        tooltip.classList.add('visible');
+                    });
+                    node.addEventListener('mouseleave', hideTooltip);
+                }
+
+                node.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const li = node.parentElement;
+                    li.classList.toggle('collapsed');
+                    const indicator = node.querySelector('.indicator');
+                    indicator.textContent = li.classList.contains('collapsed') ? '▶' : '▼';
+                    followNode();
+                });
+            });
+        });
+    </script>
+</head>
+
+<body>
+    <div class="tf-tree tf-custom">
+        {plan}
+    </div>
+</body>
+
+</html>

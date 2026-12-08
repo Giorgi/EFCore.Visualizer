@@ -15,6 +15,14 @@
     "Oracle": {
       "commandName": "Project",
       "commandLineArgs": "oracle"
+    },
+    "MySQL (Microting)": {
+      "commandName": "Project",
+      "commandLineArgs": "mysql"
+    },
+    "MySQL (Oracle's provider)": {
+      "commandName": "Project",
+      "commandLineArgs": "mysql-oracle"
     }
   }
 }

@@ -93,8 +93,13 @@ See `README.md` for the commands. Things that aren't obvious:
 
 ## Releasing
 
+The plugin is published by `.github/workflows/rider-publish.yml`, by hand only:
+
 1. Set `version` in `build.gradle.kts`, and add its notes to `<change-notes>` in `plugin.xml`.
-2. Take the plugin zip from that commit's CI run: the 2026.2.4 job's `efcore-visualizer-rider-<version>.zip`
-   artifact (built against the oldest supported Rider). It downloads as the zip itself, ready to upload.
-3. Upload it on the JetBrains Marketplace. The first upload is done on the website, and the plugin ID
-   (`dev.giorgi.efcore.visualizer`) can't change after it. JetBrains reviews uploads before they appear.
+2. Push a `rider-v<version>` tag, run the workflow from that tag (**Run workflow**, "Use workflow from") and tick
+   "publish".
+
+It runs this folder's CI jobs (`rider.yml`, called with the extra sources package) and uploads the 2026.2.4 job's
+`efcore-visualizer-rider-<version>.zip` (built against the oldest supported Rider) with the Marketplace token in the
+`JETBRAINS_MARKETPLACE_TOKEN` secret. Without "publish", or from a branch, it only tests and builds the zip. The
+plugin ID (`dev.giorgi.efcore.visualizer`) can't change. JetBrains reviews uploads before they appear.
