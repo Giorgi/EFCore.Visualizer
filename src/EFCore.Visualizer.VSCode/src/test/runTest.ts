@@ -27,10 +27,16 @@ async function main(): Promise<void> {
     throw new Error(`Failed to install ms-dotnettools.csharp (exit ${install.status})`);
   }
 
-  // The database tests take screenshots of VS Code: open it maximized, so the plan is shown at full size.
+  // The database tests take screenshots of VS Code: open it maximized, without the chat in the secondary side bar,
+  // so the plan gets the space.
   if (process.env.EFCORE_VISUALIZER_TEST_DATABASE) {
     fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
-    fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify({ 'window.newWindowDimensions': 'maximized' }));
+    const settings = {
+      'window.newWindowDimensions': 'maximized',
+      'workbench.secondarySideBar.defaultVisibility': 'hidden',
+      'chat.disableAIFeatures': true,
+    };
+    fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify(settings));
   }
 
   await runTests({

@@ -1,11 +1,15 @@
 // Plans on the server databases. Runs only when EFCORE_VISUALIZER_TEST_DATABASE names one (sqlserver, postgres,
-// oracle, mysql or mysql-oracle): .github/workflows/vscode-databases.yml starts each database in Docker and runs
-// this file once per database. The rest of the suite (SQLite) doesn't run then.
+// oracle, mysql or mysql-oracle): .github/workflows/vscode-databases.yml runs this file once per database, on
+// Windows. The rest of the suite (SQLite) doesn't run then.
+//
+// Only on Windows: on Linux and macOS, a debugger evaluation can't read from the network. The debugger suspends
+// every other thread while it evaluates, including .NET's socket thread (SocketAsyncEngine), which a synchronous
+// read on those systems waits for. So the plan query times out (SQL Server, PostgreSQL) or hangs (Oracle).
 //
 // For each query it opens the plan with the Visualize Query Plan command and checks that the page is a plan of the
 // right database that mentions the query's table. It also writes, for a person to review, into
-// EFCORE_VISUALIZER_TEST_OUTPUT: each page with its scripts and styles (open it in a browser) and, on Linux, a
-// screenshot of VS Code showing it.
+// EFCORE_VISUALIZER_TEST_OUTPUT: each page with its scripts and styles (open it in a browser) and a screenshot of
+// VS Code showing it.
 import * as assert from 'assert';
 import * as cp from 'child_process';
 import * as fs from 'fs';
@@ -91,15 +95,24 @@ function savePage(pageFile: string, name: string): void {
   fs.rmSync(pageFile, { force: true });
 }
 
-/** A screenshot of the whole (virtual) display, on Linux with ImageMagick's import. Skipped elsewhere. */
+/**
+ * A screenshot of the whole screen: on Windows with scripts/screenshot.ps1, on Linux (a virtual display) with
+ * ImageMagick's import. Skipped elsewhere, and a failure only logs.
+ */
 async function screenshot(name: string): Promise<void> {
-  if (process.platform !== 'linux' || !process.env.DISPLAY) {
+  const file = path.join(outputDir, `${database}-${name}.png`);
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(extensionRoot, 'scripts/screenshot.ps1'), file]]
+      : process.platform === 'linux' && process.env.DISPLAY
+        ? ['import', ['-window', 'root', file]]
+        : [undefined, []];
+  if (!command) {
     return;
   }
   // Let the webview load its scripts and draw the plan first.
   await new Promise((r) => setTimeout(r, 4000));
-  const file = path.join(outputDir, `${database}-${name}.png`);
-  const shot = cp.spawnSync('import', ['-window', 'root', file], { encoding: 'utf-8' });
+  const shot = cp.spawnSync(command, args, { encoding: 'utf-8' });
   if (shot.status !== 0) {
     console.log(`  screenshot failed: ${shot.error?.message ?? shot.stderr}`);
   }

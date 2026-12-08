@@ -181,11 +181,22 @@ debugs the sample app on that database, opens the plans of `query`, `recentPosts
 `activeBlogs` with the command, and checks each page for the database's template, plan format and a table the
 query reads (not an index: the optimizer may choose a scan). On MySQL without the extra sources package it checks
 the SQL fallback instead (`EFCORE_VISUALIZER_TEST_MYSQL_PLANS=true` when the helper was built with it). It saves
-the pages, with their scripts and styles, into `EFCORE_VISUALIZER_TEST_OUTPUT` and, on Linux, screenshots of
-VS Code (ImageMagick's `import`). `.github/workflows/vscode-databases.yml` runs it for each database in Docker,
-apart from `vscode.yml`, and uploads that folder as the artifact `database-pages-<database>`. Locally, start the
-database, set its `ConnectionStrings__<name>` and run e.g.
-`EFCORE_VISUALIZER_TEST_DATABASE=postgres npm test --ignore-scripts`.
+the pages, with their scripts and styles, into `EFCORE_VISUALIZER_TEST_OUTPUT`, and screenshots of VS Code
+(`scripts/screenshot.ps1` on Windows, ImageMagick's `import` on Linux). Locally, start the database, set its
+`ConnectionStrings__<name>` and run e.g. `EFCORE_VISUALIZER_TEST_DATABASE=postgres npm test --ignore-scripts`.
+
+`.github/workflows/vscode-databases.yml` runs it on a Windows runner, apart from `vscode.yml`, for the databases
+the image has (SQL Server LocalDB, PostgreSQL, MySQL), and uploads the output as `database-pages-<database>`.
+Oracle isn't covered there: test it by hand. Windows runners can't run Linux containers.
+
+**Server database plans don't work on Linux and macOS while debugging.** The plan query reads from the network
+inside a debugger evaluation, and the debugger suspends every other thread while it evaluates, including .NET's
+socket thread (`SocketAsyncEngine`). On those systems a synchronous socket read waits for that thread, so the
+query times out (SQL Server, PostgreSQL: after the driver's 30 s) or hangs (Oracle). A dump taken during the hang
+shows the evaluating thread in `SocketAsyncContext.PerformSyncOperation` and the socket thread suspended in
+`WaitForSocketEvents`. Windows sockets don't depend on another thread, so it works there; SQLite doesn't use the
+network. Getting the plan from another process instead isn't an option: the app's connection may be
+authenticated at run time (an Entra ID access token, managed identity), which another process can't reproduce.
 
 ## Not supported yet: netcoredbg
 

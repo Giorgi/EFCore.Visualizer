@@ -1,12 +1,17 @@
 name: VS Code extension (databases)
 
-# The VS Code extension against each server database, in Docker: SQL Server, PostgreSQL, Oracle and MySQL (with
-# Pomelo and with Oracle's provider). For each, src/test/suite/databases.test.ts debugs the sample app, opens the
-# plans of a few queries with the Visualize Query Plan command and checks them. Every job uploads the pages (open
-# them in a browser) and screenshots of VS Code showing them, as the artifact database-pages-<database>.
+# The VS Code extension against the server databases that GitHub's Windows image has: SQL Server (LocalDB),
+# PostgreSQL and MySQL (with Pomelo and with Oracle's provider). For each, src/test/suite/databases.test.ts debugs
+# the sample app, opens the plans of a few queries with the Visualize Query Plan command and checks them. Every job
+# uploads the pages (open them in a browser) and screenshots of VS Code showing them, as the artifact
+# database-pages-<database>.
 #
-# Separate from vscode.yml (the SQLite tests), so the two run side by side and report separately. Without the
-# extra sources package there's no MySQL provider, so on MySQL the test checks that the SQL is shown instead.
+# Windows only: on Linux and macOS a debugger evaluation can't read from the network (see databases.test.ts), so
+# these plans don't work there at all. Windows runners can't run Linux containers, so Oracle, which the image
+# doesn't have, isn't tested here.
+#
+# Separate from vscode.yml (the SQLite tests, on Linux), so the two run side by side and report separately.
+# Without the extra sources package there's no MySQL provider, so on MySQL the test checks that the SQL is shown.
 
 on:
   # main only gets commits already tested on develop (or in a pull request), so pushes to it don't run this again.
@@ -24,49 +29,64 @@ concurrency:
 
 jobs:
   database:
-    runs-on: ubuntu-latest
+    runs-on: windows-2025
     strategy:
       fail-fast: false
       matrix:
-        database: [ sqlserver, postgres, oracle, mysql, mysql-oracle ]
+        database: [ sqlserver, postgres, mysql, mysql-oracle ]
     name: ${{ matrix.database }}
     env:
       EFCORE_VISUALIZER_TEST_DATABASE: ${{ matrix.database }}
-      EFCORE_VISUALIZER_TEST_OUTPUT: ${{ github.workspace }}/database-pages
+      EFCORE_VISUALIZER_TEST_OUTPUT: ${{ github.workspace }}\database-pages
     defaults:
       run:
-        working-directory: src/EFCore.Visualizer.VSCode
+        shell: pwsh
+        # The checkout mapped to a drive letter (the first step): the runner's own path is long enough for paths
+        # inside .vscode-test to pass 260 characters, which breaks the C# extension's install and its debugger.
+        working-directory: W:\src\EFCore.Visualizer.VSCode
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Map the checkout to drive W
+        working-directory: ${{ github.workspace }}
+        run: 'subst W: "$env:GITHUB_WORKSPACE"'
 
-      # The connection strings are the sample app's ConnectionStrings__<name> environment variables. The passwords
-      # only exist for this job.
+      # Each database is installed on the image but not running. The connection strings are the sample app's
+      # ConnectionStrings__<name> environment variables.
       - name: Start the database
         run: |
-          case "$EFCORE_VISUALIZER_TEST_DATABASE" in
-            sqlserver)
-              password="Efv-$(openssl rand -hex 12)"
-              echo "::add-mask::$password"
-              docker run -d --name db -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -p 1433:1433 \
-                mcr.microsoft.com/mssql/server:2022-latest
-              echo "ConnectionStrings__SqlServer=Server=localhost;Database=EFCoreVisualizerSample;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
-              ;;
-            postgres)
-              docker run -d --name db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
-              echo "ConnectionStrings__Postgres=Host=localhost;Database=efcore_visualizer_sample;Username=postgres;Password=postgres" >> "$GITHUB_ENV"
-              ;;
-            oracle)
-              docker run -d --name db -e ORACLE_RANDOM_PASSWORD=yes -e APP_USER=efv_sample -e APP_USER_PASSWORD=efv_sample \
-                -p 1521:1521 gvenzl/oracle-free:23-slim-faststart
-              echo "ConnectionStrings__Oracle=User Id=efv_sample;Password=efv_sample;Data Source=localhost:1521/FREEPDB1" >> "$GITHUB_ENV"
-              ;;
-            mysql|mysql-oracle)
-              docker run -d --name db -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8.4
-              echo "ConnectionStrings__MySql=Server=localhost;Database=efcore_visualizer_sample;User Id=root;Password=root" >> "$GITHUB_ENV"
-              ;;
-          esac
+          switch ($env:EFCORE_VISUALIZER_TEST_DATABASE) {
+            'sqlserver' {
+              $localdb = (Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue).Source
+              if (-not $localdb) {
+                $localdb = (Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Recurse -Filter SqlLocalDB.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+              }
+              if (-not $localdb) { throw 'SqlLocalDB.exe not found' }
+              & $localdb start MSSQLLocalDB
+              if ($LASTEXITCODE) { throw "SqlLocalDB failed ($LASTEXITCODE)" }
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__SqlServer=Server=(localdb)\MSSQLLocalDB;Database=EFCoreVisualizerSample;Trusted_Connection=True;TrustServerCertificate=True'
+            }
+            'postgres' {
+              # The image's PostgreSQL: user postgres, password root.
+              Set-Service postgresql-x64-17 -StartupType Manual
+              Start-Service postgresql-x64-17
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__Postgres=Host=localhost;Database=efcore_visualizer_sample;Username=postgres;Password=root'
+            }
+            { $_ -in 'mysql', 'mysql-oracle' } {
+              # A new server with its own data folder, and root without a password.
+              $mysqld = (Get-Command mysqld.exe -ErrorAction SilentlyContinue).Source
+              if (-not $mysqld) {
+                $mysqld = (Get-ChildItem 'C:\Program Files\MySQL' -Recurse -Filter mysqld.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+              }
+              if (-not $mysqld) { throw 'mysqld.exe not found' }
+              $data = Join-Path $env:RUNNER_TEMP 'mysql-data'
+              & $mysqld --initialize-insecure "--datadir=$data"
+              if ($LASTEXITCODE) { throw "mysqld --initialize-insecure failed ($LASTEXITCODE)" }
+              Start-Process $mysqld -ArgumentList "--datadir=$data", '--port=3307' -WindowStyle Hidden
+              Add-Content $env:GITHUB_ENV 'ConnectionStrings__MySql=Server=localhost;Port=3307;Database=efcore_visualizer_sample;User Id=root;Password='
+            }
+          }
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -77,25 +97,18 @@ jobs:
       - run: npm ci
       - run: npm run pretest
 
-      # Runs the sample app until the database accepts it (a server can take a minute or two to start). It creates
-      # and fills the database, so the debugged run in the test only queries it.
+      # Runs the sample app until the database accepts it. It creates and fills the database, so the debugged run
+      # in the test only queries it.
       - name: Wait for the database
         run: |
-          for attempt in $(seq 1 60); do
-            if dotnet ../../samples/SampleApp/bin/Debug/net10.0/SampleApp.dll "$EFCORE_VISUALIZER_TEST_DATABASE"; then
-              exit 0
-            fi
-            sleep 5
-          done
-          docker logs db | tail -50
+          for ($attempt = 1; $attempt -le 60; $attempt++) {
+            dotnet ..\..\samples\SampleApp\bin\Debug\net10.0\SampleApp.dll $env:EFCORE_VISUALIZER_TEST_DATABASE
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
           exit 1
 
-      # ImageMagick's import takes the screenshots.
-      - name: Install ImageMagick
-        run: command -v import || (sudo apt-get update -q && sudo apt-get install -y -q imagemagick)
-
-      # A virtual display big enough to read the plans in the screenshots.
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run test --ignore-scripts
+      - run: npm run test --ignore-scripts
 
       - name: Upload pages and screenshots
         if: always()
@@ -104,7 +117,3 @@ jobs:
           name: database-pages-${{ matrix.database }}
           path: database-pages
           if-no-files-found: warn
-
-      - name: Database log
-        if: failure()
-        run: docker logs db 2>&1 | tail -100
