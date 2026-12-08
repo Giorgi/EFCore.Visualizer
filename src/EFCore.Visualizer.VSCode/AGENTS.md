@@ -187,6 +187,8 @@ the pages, with their scripts and styles, into `EFCORE_VISUALIZER_TEST_OUTPUT`, 
 
 `.github/workflows/vscode-databases.yml` runs it on a Windows runner, apart from `vscode.yml`, for the databases
 the image has (SQL Server LocalDB, PostgreSQL, MySQL), and uploads the output as `database-pages-<database>`.
+Its MySQL jobs build with the extra sources package and require MySQL plans; they're the only CI jobs that get the
+feed token (pull requests from forks get no secrets, and check the fallback).
 Oracle isn't covered there: test it by hand. Windows runners can't run Linux containers.
 
 **Server database plans don't work on Linux and macOS while debugging.** The plan query reads from the network

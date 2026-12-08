@@ -1,17 +1,21 @@
 name: VS Code extension (databases)
 
 # The VS Code extension against the server databases that GitHub's Windows image has: SQL Server (LocalDB),
-# PostgreSQL and MySQL (with Pomelo and with Oracle's provider). For each, src/test/suite/databases.test.ts debugs
-# the sample app, opens the plans of a few queries with the Visualize Query Plan command and checks them. Every job
-# uploads the pages (open them in a browser) and screenshots of VS Code showing them, as the artifact
-# database-pages-<database>.
+# PostgreSQL and MySQL (with Microting's provider and with Oracle's provider). For each,
+# src/test/suite/databases.test.ts debugs the sample app, opens the plans of a few queries with the Visualize Query
+# Plan command and checks them. Every job uploads the pages (open them in a browser) and screenshots of VS Code
+# showing them, as the artifact database-pages-<database>.
 #
 # Windows only: on Linux and macOS a debugger evaluation can't read from the network (see databases.test.ts), so
 # these plans don't work there at all. Windows runners can't run Linux containers, so Oracle, which the image
 # doesn't have, isn't tested here.
 #
 # Separate from vscode.yml (the SQLite tests, on Linux), so the two run side by side and report separately.
-# Without the extra sources package there's no MySQL provider, so on MySQL the test checks that the SQL is shown.
+#
+# The MySQL jobs build with the extra sources package (the MySQL provider) and require MySQL plans. Only they get the
+# feed token: the other jobs, and the other CI workflows, run third-party code (npm, NuGet and Gradle packages) that
+# doesn't need it. Pull requests from forks get no secrets, so there the MySQL jobs build without the package and
+# check the fallback instead: the SQL, with a warning that the provider isn't supported.
 
 on:
   # main only gets commits already tested on develop (or in a pull request), so pushes to it don't run this again.
@@ -91,6 +95,16 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      # Before the helper is built (npm run pretest), which then compiles the package in. Its later restores find the
+      # package in NuGet's global packages folder.
+      - name: Extra sources
+        if: startsWith(matrix.database, 'mysql')
+        uses: ./.github/actions/extra-sources
+        with:
+          token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+      - name: Require MySQL plans
+        if: env.ExtraSources == 'true'
+        run: Add-Content $env:GITHUB_ENV 'EFCORE_VISUALIZER_TEST_MYSQL_PLANS=true'
       - uses: actions/setup-node@v7
         with:
           node-version: 22
