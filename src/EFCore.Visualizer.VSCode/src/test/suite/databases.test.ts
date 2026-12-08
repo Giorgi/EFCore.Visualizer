@@ -46,7 +46,8 @@ const EXPECTED: Record<string, (table: string) => RegExp[]> = {
   sqlserver: (table) => [/QP\.showPlan\(/, /<ShowPlanXML\b/, new RegExp(String.raw`Table="\[${table}\]"`)],
   postgres: (table) => [/const plan = "/, /Execution Time:/, new RegExp(String.raw`on (public\.)?"${table}"`)],
   oracle: (table) => [/<title>Query Execution Plan<\/title>/, /Plan hash value:/, new RegExp(String.raw`\b${table}\b`)],
-  mysql: (table) => [/<title>MySql Query Plan<\/title>/, /class="tf-nc"/, new RegExp(String.raw`Table <b>${table}</b>`)],
+  // MySQL on Windows stores table names in lower case (lower_case_table_names=1), and the plan shows them so.
+  mysql: (table) => [/<title>MySql Query Plan<\/title>/, /class="tf-nc"/, new RegExp(String.raw`Table <b>${table}</b>`, 'i')],
 };
 EXPECTED['mysql-oracle'] = EXPECTED.mysql;
 const isMySql = database === 'mysql' || database === 'mysql-oracle';
@@ -166,29 +167,32 @@ async function screenshot(name: string): Promise<void> {
       });
       assert.ok(result, 'the command returned nothing');
 
-      if (isMySql && !mysqlPlans) {
-        // Without the extra sources package there's no MySQL provider: the SQL is shown, with a warning.
-        assert.ok(result.kind === 'query', `expected the SQL page, got ${result.kind}`);
-        assert.match(result.warning, /Unsupported database provider/);
-        console.log(`  ${name}: SQL shown, as expected without the MySQL provider (${result.warning})`);
-      } else {
-        if (result.kind !== 'plan') {
-          assert.fail(`expected a plan, got ${result.kind}: ${'warning' in result ? result.warning : 'message' in result ? result.message : ''}`);
+      try {
+        if (isMySql && !mysqlPlans) {
+          // Without the extra sources package there's no MySQL provider: the SQL is shown, with a warning.
+          assert.ok(result.kind === 'query', `expected the SQL page, got ${result.kind}`);
+          assert.match(result.warning, /Unsupported database provider/);
+          console.log(`  ${name}: SQL shown, as expected without the MySQL provider (${result.warning})`);
+        } else {
+          if (result.kind !== 'plan') {
+            assert.fail(`expected a plan, got ${result.kind}: ${'warning' in result ? result.warning : 'message' in result ? result.message : ''}`);
+          }
+          // The same page as the helper generates it, to open in a browser. Saved before the checks, so a page that
+          // fails them can be looked at.
+          const frameId = (vscode.debug.activeStackItem as vscode.DebugStackFrame).frameId;
+          savePage(await getPlanFile(vscode.debug.activeDebugSession!, frameId, name), name);
+          const text = planText(result.html);
+          const expectations = EXPECTED[database](table);
+          for (const expected of expectations) {
+            assert.match(text, expected, `the ${name} page doesn't match ${expected}`);
+          }
+          console.log(`  ${name}: ${expectations.length} checks passed`);
         }
-        const text = planText(result.html);
-        const expectations = EXPECTED[database](table);
-        for (const expected of expectations) {
-          assert.match(text, expected, `the ${name} page doesn't match ${expected}`);
+      } finally {
+        await screenshot(name);
+        if ('panel' in result) {
+          result.panel.dispose();
         }
-        console.log(`  ${name}: ${expectations.length} checks passed`);
-        // The same page as the helper generates it, to open in a browser.
-        const frameId = (vscode.debug.activeStackItem as vscode.DebugStackFrame).frameId;
-        savePage(await getPlanFile(vscode.debug.activeDebugSession!, frameId, name), name);
-      }
-
-      await screenshot(name);
-      if ('panel' in result) {
-        result.panel.dispose();
       }
     });
   }
