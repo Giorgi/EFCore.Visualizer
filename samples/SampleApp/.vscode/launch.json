@@ -45,7 +45,7 @@
       "console": "internalConsole"
     },
     {
-      "name": "SampleApp: MySQL (Pomelo)",
+      "name": "SampleApp: MySQL (Microting)",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",

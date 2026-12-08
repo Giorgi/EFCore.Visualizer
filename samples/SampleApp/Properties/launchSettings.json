@@ -16,7 +16,7 @@
       "commandName": "Project",
       "commandLineArgs": "oracle"
     },
-    "MySQL (Pomelo)": {
+    "MySQL (Microting)": {
       "commandName": "Project",
       "commandLineArgs": "mysql"
     },
