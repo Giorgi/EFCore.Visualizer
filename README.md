@@ -34,6 +34,8 @@ After installing the [extension from the marketplace](https://marketplace.visual
 
 Click on 'Query Plan Visualizer' and the query plan will be displayed for your query.
 
+For more about the Visual Studio extension, see [Entity Framework Core Query Plan Visualizer](https://www.giorgi.dev/portfolio/efcore-query-plan-visualizer/) on giorgi.dev.
+
 ### SQL Server:
 
 ![Sql Server Plan](doc/SqlServerDarkMode.png)
