@@ -28,6 +28,11 @@ Tests of the LINQPad package: dotnet test. Most run without LINQPad, and read th
     -->
     <PackageReference Include="LINQPad.Runtime" Version="8.3.7" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!--
+      EF Core 8, so that LINQPad 8 can load it too. Its SQLite build (SQLitePCLRaw 2.1.6) has a vulnerable SQLite,
+      fixed from 2.1.12 on.
+    -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
   </ItemGroup>
 
   <ItemGroup>

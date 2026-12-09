@@ -2,7 +2,7 @@
 
 View the execution plan of your Entity Framework Core and LINQ to SQL queries inside LINQPad.
 
-Supported databases: SQL Server, PostgreSQL, MySQL, Oracle and SQLite. MySQL works with Pomelo (Pomelo.EntityFrameworkCore.MySql) and with Oracle's MySql.EntityFrameworkCore.
+Supported databases: SQL Server, PostgreSQL, MySQL, Oracle and SQLite. MySQL works with Pomelo (Pomelo.EntityFrameworkCore.MySql), its successor Microting.EntityFrameworkCore.MySql, and Oracle's MySql.EntityFrameworkCore.
 
 ## Features
 
@@ -14,7 +14,7 @@ Supported databases: SQL Server, PostgreSQL, MySQL, Oracle and SQLite. MySQL wor
 
 ## Requirements
 
-* LINQPad 8 or 9 on Windows. For LINQPad 6 and 7 use version 2.x of the package, and for LINQPad 5 version 1.x.
+* LINQPad 8 or 9 on Windows. A query that uses EF Core 10, such as Microting.EntityFrameworkCore.MySql 10, needs LINQPad 9. For LINQPad 6 and 7 use version 2.x of the package, and for LINQPad 5 version 1.x.
 * The [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes.
 
 ## Install
@@ -36,6 +36,10 @@ The plan appears in a **Query Execution Plan** panel next to the results. To dum
 To get the actual plan, SQL Server, PostgreSQL and Oracle run the query. MySQL and SQLite show the estimated plan without running it.
 
 It works with LINQPad's own connections (LINQ to SQL and Entity Framework Core) and with your own `DbContext`.
+
+## License
+
+GPL-3.0-or-later, from version 3.0. Versions 1.x and 2.x were released under the Apache License 2.0.
 
 ## Missing indexes
 

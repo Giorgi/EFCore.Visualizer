@@ -52,6 +52,8 @@ Dark theme</PackageReleaseNotes>
     <PackageProjectUrl>https://github.com/Giorgi/EFCore.Visualizer</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Giorgi/EFCore.Visualizer</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <!-- Versions 1.x and 2.x were Apache 2.0. From 3.0 the package is GPL, like the rest of this repository. -->
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <PackageIcon>Icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Off: the PDB, which the package carries, would otherwise embed the extra sources package's files. -->
