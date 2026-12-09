@@ -79,7 +79,9 @@ namespace ExecutionPlanVisualizer.Tests
             var sponsor = Field<Button>(control, "sponsorButton");
             var right = control.RectangleToClient(sponsor.RectangleToScreen(sponsor.ClientRectangle)).Right;
 
-            Assert.IsGreaterThan(1500 - 30, right);
+            // The control's own width, not the window's 1500: Windows makes a window at most about as wide as the screen,
+            // and a CI runner's screen is 1024 wide.
+            Assert.IsGreaterThan(control.ClientSize.Width - 30, right);
         }
 
         [STATestMethod]
