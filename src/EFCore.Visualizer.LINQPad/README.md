@@ -37,10 +37,18 @@ To get the actual plan, SQL Server, PostgreSQL and Oracle run the query. MySQL a
 
 It works with LINQPad's own connections (LINQ to SQL and Entity Framework Core) and with your own `DbContext`.
 
-## License
+![A SQL Server plan in LINQPad, from a LINQ to SQL query](https://raw.githubusercontent.com/Giorgi/EFCore.Visualizer/main/src/EFCore.Visualizer.LINQPad/screenshots/sqlserver-plan.png)
 
-GPL-3.0-or-later, from version 3.0. Versions 1.x and 2.x were released under the Apache License 2.0.
+![A PostgreSQL plan in LINQPad, in the dark theme](https://raw.githubusercontent.com/Giorgi/EFCore.Visualizer/main/src/EFCore.Visualizer.LINQPad/screenshots/postgresql-plan.png)
+
+![A MySQL plan in LINQPad](https://raw.githubusercontent.com/Giorgi/EFCore.Visualizer/main/src/EFCore.Visualizer.LINQPad/screenshots/mysql-plan.png)
 
 ## Missing indexes
 
-When a SQL Server plan reports missing indexes, a second tab lists them, each with a button that creates the index.
+When a SQL Server plan reports missing indexes, a **Missing Index** button shows how many there are. It switches the panel between the plan and a list of the indexes, each with a **Create Index** button that creates it in the query's database.
+
+![The missing indexes of a SQL Server plan, each with a Create Index button](https://raw.githubusercontent.com/Giorgi/EFCore.Visualizer/main/src/EFCore.Visualizer.LINQPad/screenshots/missing-indexes.png)
+
+## License
+
+GPL-3.0-or-later, from version 3.0. Versions 1.x and 2.x were released under the Apache License 2.0.

@@ -2,9 +2,9 @@
 
 # Entity Framework Core Query Plan Visualizer
 
-View Entity Framework Core query plan directly inside Visual Studio, VS Code and JetBrains Rider.
+View Entity Framework Core query plan directly inside Visual Studio, VS Code, JetBrains Rider and LINQPad.
 
-**Jump to:** [Visual Studio](#usage) · [VS Code](#visual-studio-code) · [JetBrains Rider](#jetbrains-rider) · **Website:** [visualizer.giorgi.dev](https://visualizer.giorgi.dev)
+**Jump to:** [Visual Studio](#usage) · [VS Code](#visual-studio-code) · [JetBrains Rider](#jetbrains-rider) · [LINQPad](#linqpad) · **Website:** [visualizer.giorgi.dev](https://visualizer.giorgi.dev)
 
 [![Visual Studio Marketplace Version](https://badgen.net/vs-marketplace/v/GiorgiDalakishvili.EFCoreVisualizer?label=Download%20Now&color=purple)](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.EFCoreVisualizer)
 [![Visual Studio Marketplace Downloads](https://badgen.net/vs-marketplace/d/GiorgiDalakishvili.EFCoreVisualizer)](https://marketplace.visualstudio.com/items?itemName=GiorgiDalakishvili.EFCoreVisualizer)
@@ -89,6 +89,23 @@ The visualizer is also available for Rider. Install the [EFCore Visualizer plugi
 ![A SQL Server execution plan in a Rider editor tab, in the light theme](src/EFCore.Visualizer.Rider/images/sqlserver-plan-light.png)
 
 For a step-by-step setup, read [EF Core Query Plans in Rider](https://www.giorgi.dev/entity-framework/efcore-visualizer-for-rider/) on giorgi.dev. See the Rider plugin's [README](src/EFCore.Visualizer.Rider/README.md) for details.
+
+## LINQPad
+
+[![NuGet Version](https://img.shields.io/nuget/v/LINQPadQueryPlanVisualizer?label=Download%20Now&color=purple)](https://www.nuget.org/packages/LINQPadQueryPlanVisualizer)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/LINQPadQueryPlanVisualizer)](https://www.nuget.org/packages/LINQPadQueryPlanVisualizer)
+
+Add the [LINQPadQueryPlanVisualizer](https://www.nuget.org/packages/LINQPadQueryPlanVisualizer) NuGet package to your query, or install it as a plugin from the [LINQPad releases](https://github.com/Giorgi/EFCore.Visualizer/releases?q=linqpad). Then call `DumpPlan()` on any `IQueryable` to see its plan in a panel next to the results, with the same plan pages as in Visual Studio. It works with Entity Framework Core and with LINQ to SQL, the driver of LINQPad's own SQL Server connections. On top of the plan, it lists the missing indexes of a SQL Server plan with a button that creates each one, shares plans on Paste The Plan (SQL Server) or explain.dalibo.com (PostgreSQL), saves them, and opens SQL Server plans in SSMS connected to the query's database. It requires **LINQPad 8 or 9** on Windows.
+
+![A SQL Server plan in LINQPad, from a LINQ to SQL query, with the missing index that SQL Server suggests](src/EFCore.Visualizer.LINQPad/screenshots/sqlserver-plan.png)
+
+![The missing indexes of that plan, each with a Create Index button](src/EFCore.Visualizer.LINQPad/screenshots/missing-indexes.png)
+
+![A PostgreSQL plan in LINQPad, in the dark theme](src/EFCore.Visualizer.LINQPad/screenshots/postgresql-plan.png)
+
+![A MySQL plan in LINQPad](src/EFCore.Visualizer.LINQPad/screenshots/mysql-plan.png)
+
+See the LINQPad package's [README](src/EFCore.Visualizer.LINQPad/README.md) for details.
 
 ## Known Issues (Visual Studio):
 
