@@ -53,9 +53,10 @@ public static partial class QueryPlanHelper
     /// <summary>
     /// Runs the plan query of <paramref name="command"/> and generates the plan's page. For a host that has a command
     /// instead of an EF Core query (LINQPad with LINQ to SQL), or that needs the plan itself as well as its page.
-    /// <paramref name="getQueryString"/> returns the SQL to show next to the plan.
+    /// <paramref name="getQueryString"/> returns the SQL to show next to the plan. Database is the name of the template
+    /// folder the page came from (SqlServer, Postgres, ...), which says which database it is.
     /// </summary>
-    internal static (string RawPlan, string PageFile) GetPlan(DbCommand command, Func<string> getQueryString)
+    internal static (string RawPlan, string PageFile, string Database) GetPlan(DbCommand command, Func<string> getQueryString)
     {
         var provider = GetDatabaseProvider(command) ?? throw new NotSupportedException($"Unsupported database provider {command.GetType().FullName}");
 
@@ -64,7 +65,7 @@ public static partial class QueryPlanHelper
             var queryString = getQueryString();
             var rawPlan = provider.ExtractPlan();
 
-            return (rawPlan, GeneratePlanFile(provider, queryString, rawPlan));
+            return (rawPlan, GeneratePlanFile(provider, queryString, rawPlan), Path.GetFileName(provider.GetPlanDirectory("")));
         }
         catch (Exception ex)
         {

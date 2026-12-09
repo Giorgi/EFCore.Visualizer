@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Common;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -17,16 +16,18 @@ namespace ExecutionPlanVisualizer
     /// </summary>
     internal class DatabaseFeatures
     {
-        /// <summary>Chosen by the command's type name, as EFCore.Visualizer.Core chooses its provider.</summary>
-        public static DatabaseFeatures For(DbCommand command)
+        /// <summary>
+        /// Chosen by the template folder of the plan's page, which EFCore.Visualizer.Core picks for the command. So a
+        /// database that Core supports only in some builds (MySQL) needs no command type names here.
+        /// </summary>
+        public static DatabaseFeatures For(string database)
         {
-            return command.GetType().FullName switch
+            return database switch
             {
-                "Microsoft.Data.SqlClient.SqlCommand" => new SqlServerFeatures(),
-                "System.Data.SqlClient.SqlCommand" => new SqlServerFeatures(),
-                "Npgsql.NpgsqlCommand" => new PostgresFeatures(),
-                // Its plan is the HTML tree that the page shows.
-                "Microsoft.Data.Sqlite.SqliteCommand" => new DatabaseFeatures { PlanExtension = "html", PlanSaveDialogFilter = "HTML Files|*.html" },
+                "SqlServer" => new SqlServerFeatures(),
+                "Postgres" => new PostgresFeatures(),
+                // Their plan is the HTML tree that the page shows.
+                "SQLite" or "MySQL" => new DatabaseFeatures { PlanExtension = "html", PlanSaveDialogFilter = "HTML Files|*.html" },
                 _ => new DatabaseFeatures()
             };
         }

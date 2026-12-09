@@ -35,10 +35,9 @@ namespace ExecutionPlanVisualizer
 
             // The connection outlives the command.
             Connection = command.Connection;
-            Features = DatabaseFeatures.For(command);
-
-            var (rawPlan, pageFile) = QueryPlanHelper.GetPlan(command, () => Query = querySource.GetQueryString(command));
+            var (rawPlan, pageFile, database) = QueryPlanHelper.GetPlan(command, () => Query = querySource.GetQueryString(command));
             RawPlan = rawPlan;
+            Features = DatabaseFeatures.For(database);
 
             return pageFile;
         }

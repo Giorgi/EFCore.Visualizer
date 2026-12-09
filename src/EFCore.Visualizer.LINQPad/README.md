@@ -2,7 +2,7 @@
 
 View the execution plan of your Entity Framework Core and LINQ to SQL queries inside LINQPad.
 
-Supported databases: SQL Server, PostgreSQL, Oracle and SQLite.
+Supported databases: SQL Server, PostgreSQL, MySQL, Oracle and SQLite. MySQL works with Pomelo (Pomelo.EntityFrameworkCore.MySql) and with Oracle's MySql.EntityFrameworkCore.
 
 ## Features
 
@@ -33,7 +33,7 @@ Posts.Where(p => p.Blog.Rating >= 4).OrderBy(p => p.Title).DumpPlan();
 
 The plan appears in a **Query Execution Plan** panel next to the results. To dump the query's results as well, call `DumpPlan(true)`.
 
-To get the actual plan, SQL Server, PostgreSQL and Oracle run the query.
+To get the actual plan, SQL Server, PostgreSQL and Oracle run the query. MySQL and SQLite show the estimated plan without running it.
 
 It works with LINQPad's own connections (LINQ to SQL and Entity Framework Core) and with your own `DbContext`.
 

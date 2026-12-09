@@ -31,7 +31,7 @@
     <Authors>Giorgi Dalakishvili</Authors>
     <Product>LINQPadQueryPlanVisualizer</Product>
     <Copyright>Copyright (c) 2016 - 2026 Giorgi Dalakishvili</Copyright>
-    <Description>Query execution plan visualizer for LINQPad: SQL Server, PostgreSQL, Oracle and SQLite, with Entity Framework Core and LINQ to SQL.
+    <Description>Query execution plan visualizer for LINQPad: SQL Server, PostgreSQL, MySQL, Oracle and SQLite, with Entity Framework Core and LINQ to SQL.
 
 Features Include:
 
@@ -41,10 +41,10 @@ Features Include:
     • Create missing indexes directly from LINQPad
     • Open plan in SQL Server Management Studio or other default app
     • Save plan to disk</Description>
-    <PackageTags>LINQPad SQL SQLServer PostgreSQL Postgres npgsql Oracle SQLite EFCore</PackageTags>
+    <PackageTags>LINQPad SQL SQLServer PostgreSQL Postgres npgsql MySQL Oracle SQLite EFCore</PackageTags>
     <PackageReleaseNotes>Requires LINQPad 8 or 9.
 
-Added support for Oracle and SQLite
+Added support for MySQL, Oracle and SQLite
 
 New SQL Server and PostgreSQL plan viewers, shared with EFCore.Visualizer
 
@@ -54,7 +54,8 @@ Dark theme</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
     <PackageIcon>Icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <!-- Off: the PDB, which the package carries, would otherwise embed the extra sources package's files. -->
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
   </PropertyGroup>
 
@@ -85,6 +86,13 @@ Dark theme</PackageReleaseNotes>
       MSBuild targets. LINQPad reads a package's lib folder and wouldn't find them.
     -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2210.55" />
+  </ItemGroup>
+
+  <!-- A source-only package compiled in when the build sets ExtraSources=true (the publish workflow); other builds don't need it. -->
+  <Import Project="..\ExtraSources.props" />
+  <ItemGroup Condition="'$(ExtraSources)' == 'true'">
+    <Compile Remove="..\EFCore.Visualizer.Core\NoAdditionalProvider.cs" />
+    <PackageReference Include="$(ExtraSourcesPackage)" Version="[$(ExtraSourcesVersion)]" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

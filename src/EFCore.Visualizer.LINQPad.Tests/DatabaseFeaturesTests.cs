@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Data.Sqlite;
 
 namespace ExecutionPlanVisualizer.Tests
 {
@@ -28,13 +27,31 @@ namespace ExecutionPlanVisualizer.Tests
             </ShowPlanXML>
             """;
 
+        // The template folders of EFCore.Visualizer.Core.
         [TestMethod]
-        public void SqlitePlansAreHtmlWithNowhereToShare()
+        [DataRow("SQLite")]
+        [DataRow("MySQL")]
+        public void HtmlTreePlansAreSavedAsHtmlWithNowhereToShare(string database)
         {
-            using var command = new SqliteCommand();
-            var features = DatabaseFeatures.For(command);
+            var features = DatabaseFeatures.For(database);
 
             Assert.AreEqual("html", features.PlanExtension);
+            Assert.IsNull(features.SharePlanWebsite);
+        }
+
+        [TestMethod]
+        public void SqlServerAndPostgresPlansCanBeShared()
+        {
+            Assert.IsInstanceOfType<SqlServerFeatures>(DatabaseFeatures.For("SqlServer"));
+            Assert.IsInstanceOfType<PostgresFeatures>(DatabaseFeatures.For("Postgres"));
+        }
+
+        [TestMethod]
+        public void OraclePlansAreText()
+        {
+            var features = DatabaseFeatures.For("Oracle");
+
+            Assert.AreEqual("txt", features.PlanExtension);
             Assert.IsNull(features.SharePlanWebsite);
         }
 

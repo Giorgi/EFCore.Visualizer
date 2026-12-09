@@ -1,0 +1,107 @@
+name: Publish LINQPad package
+
+# Publishes the LINQPad package (LINQPadQueryPlanVisualizer) to nuget.org with Trusted Publishing (OIDC), no stored
+# API key. The nuget.org Trusted Publishing policy must name this repository and this workflow file
+# (linqpad-publish.yml), with no environment. Secret NUGET_USER is the nuget.org user name (profile name, not the
+# email address) of the package's owner.
+#
+# Publishing is manual only. To release: set Version in src/EFCore.Visualizer.LINQPad/EFCore.Visualizer.LINQPad.csproj,
+# push a linqpad-v<version> tag, then Run workflow, choose the tag under "Use workflow from" and tick "publish". A run
+# from a branch, or without "publish", only packs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to nuget.org (only works when run from a linqpad-v* tag)"
+        type: boolean
+        default: false
+
+# Two runs from the same tag would race to publish the same version.
+concurrency:
+  group: linqpad-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  Project: src/EFCore.Visualizer.LINQPad/EFCore.Visualizer.LINQPad.csproj
+
+jobs:
+  pack:
+    name: Pack
+    # Windows: the package is a WinForms control.
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        # Neither job pushes to the repository, so the token doesn't stay in .git/config.
+        persist-credentials: false
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    # nuget.org rejects a version it already has, so a release tag must match the project's version.
+    - name: Check tag matches project version
+      if: github.ref_type == 'tag'
+      shell: bash
+      run: |
+        version=$(dotnet msbuild "$Project" -getProperty:Version)
+        if [ "$GITHUB_REF_NAME" != "linqpad-v$version" ]; then
+          echo "::error::Tag $GITHUB_REF_NAME does not match project version $version (expected linqpad-v$version)."
+          exit 1
+        fi
+        echo "Tag $GITHUB_REF_NAME matches project version $version."
+
+    # The pack below finds the package in NuGet's global packages folder, where this step put it.
+    - name: Extra sources
+      uses: ./.github/actions/extra-sources
+      with:
+        token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+        required: ${{ inputs.publish }}
+
+    - name: Pack
+      shell: bash
+      run: dotnet pack "$Project" -c Release -o artifacts
+
+    - name: Upload package
+      uses: actions/upload-artifact@v7
+      with:
+        name: LINQPadQueryPlanVisualizer
+        path: artifacts/*.nupkg
+        if-no-files-found: error
+
+  publish:
+    name: Publish to nuget.org
+    needs: pack
+    # Only from a tag, so the tag-vs-version check above has run.
+    if: inputs.publish && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+
+    steps:
+    - name: Download package
+      uses: actions/download-artifact@v8
+      with:
+        name: LINQPadQueryPlanVisualizer
+        path: artifacts
+
+    # Exchanges the GitHub OIDC token for a short-lived nuget.org API key.
+    - name: Get nuget.org API key
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Publish
+      run: dotnet nuget push artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
