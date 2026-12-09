@@ -1,11 +1,33 @@
 name: Rider plugin
 
 on:
+  # main only gets commits already tested on develop (or in a pull request), so pushes to it don't run this again.
   push:
+    branches-ignore: [ main ]
     paths: [ 'src/EFCore.Visualizer.Rider/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/rider.yml' ]
   pull_request:
     paths: [ 'src/EFCore.Visualizer.Rider/**', 'src/EFCore.Visualizer.Core/**', 'samples/SampleApp/**', '.github/workflows/rider.yml' ]
   workflow_dispatch:
+  # rider-publish.yml runs these jobs with the extra sources package, then publishes the zip.
+  workflow_call:
+    inputs:
+      extra-sources:
+        description: Build with the extra sources package.
+        type: boolean
+        default: false
+      require-extra-sources:
+        description: Fail when the extra sources token is missing.
+        type: boolean
+        default: false
+    secrets:
+      EXTRA_SOURCES_TOKEN:
+        required: false
+
+# A newer push to the same branch or pull request cancels the run it replaces. A different group when called, so it
+# doesn't wait for (or cancel) the caller, whose own group would otherwise be the same.
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.extra-sources && 'release' || 'ci' }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.extra-sources }}
 
 jobs:
   test:
@@ -15,10 +37,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Rider the plugin supports (sinceBuild 251) and the newest. Each job runs the integration tests
+        # The oldest Rider the plugin supports (sinceBuild 262) and the newest. Each job runs the integration tests
         # (a real Rider debugging samples/SampleApp) and the Plugin Verifier against that same Rider, so each job
         # downloads one Rider SDK (about 4 GB).
-        rider: [ 2025.1.9, 2026.2.4 ]
+        rider: [ 2026.2.4, 2026.3.0.1 ]
     name: test (Rider ${{ matrix.rider }})
     defaults:
       run:
@@ -26,19 +48,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The sample app targets net8.0; EFCore.Visualizer.Core (net6) builds with the same SDK.
+      # The sample app targets net10.0; EFCore.Visualizer.Core (net6) builds with the same SDK.
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
-      # The runner also has newer SDKs, and Rider's tests pick the newest MSBuild whatever global.json says: Rider
-      # 2025.1 can't load a solution with the MSBuild of .NET 10+ ("Unknown tools version: 18.x"). Keep only 8.x.
-      - name: Remove the other .NET SDKs
-        run: |
-          dotnet --list-sdks | while read -r version path; do
-            case "$version" in 8.*) ;; *) dir="${path#[}"; sudo rm -rf "${dir%]}/$version" ;; esac
-          done
-          dotnet --list-sdks
+      # Only when rider-publish.yml runs these jobs. CI builds the public code alone, the same for every push and
+      # pull request (a fork's pull requests get no secrets).
+      - name: Extra sources
+        if: inputs.extra-sources
+        uses: ./.github/actions/extra-sources
+        with:
+          token: ${{ secrets.EXTRA_SOURCES_TOKEN }}
+          required: ${{ inputs.require-extra-sources }}
 
       # Gradle runs on it, and kotlin.jvmToolchain(21) finds it, so the foojay resolver doesn't download another.
       - uses: actions/setup-java@v6
@@ -87,11 +109,14 @@ jobs:
             src/EFCore.Visualizer.Rider/.intellijPlatform/sandbox/*/*/log-test
           if-no-files-found: ignore
 
-      # The plugin zip, built against the oldest supported Rider (the one releases are built with).
+      # The plugin zip, built against the oldest supported Rider (the one releases are built with). rider-publish.yml
+      # publishes this artifact.
       - name: Upload plugin
-        if: matrix.rider == '2025.1.9'
+        if: matrix.rider == '2026.2.4'
         uses: actions/upload-artifact@v7
         with:
-          name: efcore-visualizer-rider
+          # Upload the zip as-is instead of zipped again. The artifact is named after the file
+          # (efcore-visualizer-rider-<version>.zip).
+          archive: false
           path: src/EFCore.Visualizer.Rider/build/distributions/*.zip
           if-no-files-found: error

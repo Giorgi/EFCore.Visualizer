@@ -13,6 +13,7 @@ class PlanDatabaseTest {
         val expected = mapOf(
             "Postgres" to PlanDatabase.POSTGRESQL,
             "SqlServer" to PlanDatabase.SQL_SERVER,
+            "MySQL" to PlanDatabase.MYSQL,
             "SQLite" to PlanDatabase.SQLITE,
             "Oracle" to PlanDatabase.ORACLE,
             "Common" to null, // the SQL-only page

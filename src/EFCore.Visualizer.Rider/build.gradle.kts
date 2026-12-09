@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -21,61 +22,68 @@ repositories {
 
 kotlin {
     jvmToolchain(21)
-    // The plugin uses the Kotlin runtime bundled with Rider (kotlin.stdlib.default.dependency=false): 2.1 in 2025.1,
-    // the oldest supported. Compiling against that API keeps newer stdlib calls, which would fail there, out.
-    compilerOptions { apiVersion.set(KotlinVersion.KOTLIN_2_1) }
+    // The plugin uses the Kotlin runtime bundled with Rider (kotlin.stdlib.default.dependency=false): 2.4 in 2026.2,
+    // the oldest supported. Compiling against an API no newer than that keeps stdlib calls that would fail there out.
+    compilerOptions { apiVersion.set(KotlinVersion.KOTLIN_2_3) }
 }
 
-// Rider's test framework API differs between versions: shared test logic lives in src/test/kotlin, the
-// version-specific bits in src/test/kotlin-<251|253|261>, the test annotations (Tests.kt) and a few helpers:
-//   251: 2025.1-2025.2 (@TestEnvironment)   253: 2025.3 (@TestSettings)
-//   25x: helpers for both of those (File test-data marker, sessionTab)
-//   261: 2026.1+ (@TestSettings, helpers: Path marker, getSessionTabIfInitialized)
-// riderVersion is a release (2025.1.9), a branch EAP (263-EAP-SNAPSHOT, 2026.3-EAP2-SNAPSHOT) or LATEST-EAP-SNAPSHOT.
-val (riderMajor, riderMinor) = providers.gradleProperty("riderVersion").get().let { version ->
-    val match = Regex("""^(\d+)(?:\.(\d+))?""").find(version)
-    val first = match?.groupValues?.get(1)?.toInt()
-    when {
-        first == null -> 9999 to 9                                 // LATEST-EAP-SNAPSHOT: the newest
-        first < 1000 -> (2000 + first / 10) to (first % 10)         // branch number: 263 = 2026.3
-        else -> first to (match!!.groupValues[2].toIntOrNull() ?: 0)
-    }
+// Rider's test framework moved to JUnit 5 in 2026.3: its TestNG DebuggerTestBase is gone there, and 2026.2 has no JUnit 5
+// one. The test logic is shared (src/test/kotlin); src/test/kotlin-262 and kotlin-263 have the debugger base class, the
+// test annotations and the skip, on TestNG and JUnit 5. riderVersion is a release (2026.2.4), a branch EAP
+// (263-EAP-SNAPSHOT, 2026.3-EAP2-SNAPSHOT) or LATEST-EAP-SNAPSHOT.
+val junit5Tests = providers.gradleProperty("riderVersion").get().let { version ->
+    val match = Regex("""^(\d+)(?:\.(\d+))?""").find(version) ?: return@let true    // LATEST-EAP-SNAPSHOT: the newest
+    val first = match.groupValues[1].toInt()
+    if (first < 1000) first >= 263 else first * 10 + (match.groupValues[2].toIntOrNull() ?: 0) >= 20263
 }
-val testCompatDirs = when {
-    riderMajor >= 2026 -> listOf("261")
-    riderMinor >= 3 -> listOf("253", "25x")
-    else -> listOf("251", "25x")
-}
-testCompatDirs.forEach { sourceSets["test"].kotlin.srcDir("src/test/kotlin-$it") }
+sourceSets["test"].kotlin.srcDir(if (junit5Tests) "src/test/kotlin-263" else "src/test/kotlin-262")
 
 dependencies {
     intellijPlatform {
         rider(providers.gradleProperty("riderVersion")) { useInstaller = false }
         jetbrainsRuntime()
-        // Embedded browser (JCEF) APIs, used by the plan-tab rendering test: separate modules from 2026.2; part of the
-        // core platform jars up to 2026.1.
-        if (riderMajor > 2026 || (riderMajor == 2026 && riderMinor >= 2)) {
-            bundledModule("intellij.platform.ui.jcef")
-            bundledModule("intellij.libraries.jcef")
-        }
+        // The platform debugger API: on the core classpath up to 2026.2, separate modules from 2026.3.
+        bundledModule("intellij.platform.debugger")
+        bundledModule("intellij.platform.debugger.impl")
+        bundledModule("intellij.platform.debugger.impl.shared")
+        bundledModule("intellij.platform.debugger.impl.ui")
+        // Embedded browser (JCEF) APIs, used by the plan-tab rendering test.
+        bundledModule("intellij.platform.ui.jcef")
+        bundledModule("intellij.libraries.jcef")
+        // Rider's debugger link providers (the link on query rows).
+        bundledModule("intellij.rider.debugger.shared")
         // Rider's test framework (solution/debugger scripting API) ships inside the SDK.
         bundledLibrary(provider { project.intellijPlatform.platformPath.resolve("lib/testFramework.jar").toString() })
     }
     testImplementation("org.testng:testng:7.10.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
+    if (junit5Tests) {
+        testImplementation(platform("org.junit:junit-bom:6.1.3"))   // 2026.3 needs JUnit 6 APIs
+        testImplementation("org.junit.jupiter:junit-jupiter")
+        testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+        // Runs the shared TestNG unit tests (PageThemeTest, ...) on the JUnit Platform too.
+        testRuntimeOnly("org.junit.support:testng-engine:1.1.0")
+    }
 }
 
 intellijPlatform {
     pluginConfiguration {
         name = "EFCore Visualizer"
         ideaVersion {
-            // Oldest Rider the tests and the Plugin Verifier pass on (2025.1). No upper bound.
-            sinceBuild = "251"
+            // Oldest supported Rider (2026.2): the row link uses Rider's debugger link API as it is from 2026.2. No
+            // upper bound.
+            sinceBuild = "262"
             untilBuild = provider { null }
         }
     }
     pluginVerification {
+        // Everything fails the build except two kinds of API use, reported but accepted:
+        // - internal: Rider's debugger link interface (the link on query rows) takes an XDebugSessionProxy, which is
+        //   marked internal, so implementing it references one;
+        // - deprecated: XCompositeNode.tooManyChildren(int) is deprecated but still abstract, so it must be overridden.
+        failureLevel = VerifyPluginTask.FailureLevel.ALL - VerifyPluginTask.FailureLevel.INTERNAL_API_USAGES -
+            VerifyPluginTask.FailureLevel.DEPRECATED_API_USAGES
         ides {
             // Comma-separated Rider versions (gradle.properties: verifyRiderVersions); falls back to the build target.
             providers.gradleProperty("verifyRiderVersions").orElse(providers.gradleProperty("riderVersion")).get()
@@ -139,13 +147,10 @@ tasks.withType<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>().config
     args(rootDir.resolve("../../samples/SampleApp/SampleApp.slnx").canonicalPath)
 }
 
-// Rider 2025.x SDK declares a test-only service for the bundled JavaScript "Live Edit" plugin whose class it does not
-// ship; it fails when a debug session starts. The tests don't need Live Edit, so leave it out of the test sandbox.
 // On Windows, the bundled C++ plugin's console stack-trace filter asks for a C++ test toolchain ("Environment is not
 // specified ... -Dcpp.test.msvc.home"), on the debugged app's console output. The error it logs fails the test. The
 // tests don't need C++ support.
 tasks.named<PrepareSandboxTask>("prepareTestSandbox") {
-    if (riderMajor < 2026) disabledPlugins.add("com.intellij.plugins.html.instantEditing")
     if (org.gradle.internal.os.OperatingSystem.current().isWindows) disabledPlugins.add("com.jetbrains.rider-cpp")
 }
 
@@ -165,7 +170,7 @@ val prepareTestData by tasks.registering(Sync::class) {
 
 tasks.withType<Test>().configureEach {
     dependsOn(prepareTestData)
-    useTestNG()
+    if (junit5Tests) useJUnitPlatform() else useTestNG()
     // Test methods live in abstract *TestBase classes; select the concrete per-version classes by name, since
     // class scanning does not pick up inherited TestNG methods.
     isScanForTestClasses = false

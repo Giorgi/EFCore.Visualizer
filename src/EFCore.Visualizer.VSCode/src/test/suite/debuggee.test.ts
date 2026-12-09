@@ -10,7 +10,7 @@ import { COPY_SQL_COMMAND, REFRESH_COMMAND, VISUALIZE_COMMAND, VisualizeResult, 
 const extensionRoot = path.resolve(__dirname, '../../..');
 const workspace = process.env.EFCORE_VISUALIZER_TEST_WORKSPACE ?? path.join(extensionRoot, '../../samples/SampleApp');
 const programCs = path.join(workspace, 'Program.cs');
-const programDll = path.join(workspace, 'bin/Debug/net8.0/SampleApp.dll');
+const programDll = path.join(workspace, 'bin/Debug/net10.0/SampleApp.dll');
 const helperDll = path.join(extensionRoot, 'dist/netcoreapp/EFCore.Visualizer.Core.dll');
 const resourcesDir = path.join(extensionRoot, 'dist/Resources');
 
@@ -496,7 +496,7 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
       const sql = await copy(plan.panel);
       console.log('Copy SQL =>', JSON.stringify(sql));
       // SQLite's ToQueryString declares parameters as ".param set": the copied text runs as it is.
-      assert.match(sql, /^\.param set @__minRating_0 \d+/);
+      assert.match(sql, /^\.param set @minRating \d+/);
       assert.match(sql, /FROM "Blogs"/);
 
       // The text comes back through the debugger as a string value: nothing may be cut off.

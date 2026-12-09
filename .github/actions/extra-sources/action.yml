@@ -1,0 +1,56 @@
+name: Extra sources
+description: >-
+  Restores the source-only package that src/ExtraSources.props pins from a private feed, and sets ExtraSources=true
+  for the later steps, which makes EFCore.Visualizer.Core and IQueryableObjectSource compile it in. Only this step gets
+  the feed token: later build steps find the package in NuGet's global packages folder, where anything that runs in
+  the job can read it.
+
+inputs:
+  token:
+    description: Token that can read the package.
+  required:
+    description: >-
+      Whether a missing token fails the run. Otherwise the build goes on without the package. A wrong token (an
+      expired one, one that can't read the package) always fails the run, and so does a version that doesn't exist.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        TOKEN: ${{ inputs.token }}
+        REQUIRED: ${{ inputs.required }}
+        OWNER: ${{ github.repository_owner }}
+      run: |
+        if [ -z "$TOKEN" ]; then
+          if [ "$REQUIRED" = true ]; then
+            echo "::error::The token for the extra sources package isn't set."
+            exit 1
+          fi
+          echo "::warning::Building without the extra sources package."
+          exit 0
+        fi
+        project=src/EFCore.Visualizer.Core/EFCore.Visualizer.Core.csproj
+        package=$(dotnet msbuild "$project" -getProperty:ExtraSourcesPackage)
+        version=$(dotnet msbuild "$project" -getProperty:ExtraSourcesVersion)
+        echo "Restoring $package $version."
+        # The mapping makes the package come only from the private feed, never from a nuget.org package of that name.
+        config="$RUNNER_TEMP/extra-sources.config"
+        cat > "$config" <<CONFIG
+        <configuration>
+          <packageSources>
+            <clear />
+            <add key="nuget" value="https://api.nuget.org/v3/index.json" />
+            <add key="extra" value="https://nuget.pkg.github.com/$OWNER/index.json" />
+          </packageSources>
+          <packageSourceMapping>
+            <packageSource key="nuget"><package pattern="*" /></packageSource>
+            <packageSource key="extra"><package pattern="$package" /></packageSource>
+          </packageSourceMapping>
+        </configuration>
+        CONFIG
+        export NuGetPackageSourceCredentials_extra="Username=$OWNER;Password=$TOKEN;ValidAuthenticationTypes=basic"
+        dotnet restore "$project" --configfile "$config" -p:ExtraSources=true -v q
+        echo "ExtraSources=true" >> "$GITHUB_ENV"

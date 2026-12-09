@@ -1,10 +1,11 @@
 # EFCore Visualizer for VS Code
 
 View the execution plan of an Entity Framework Core query while you debug, without leaving VS Code.
-Supports SQL Server, PostgreSQL, Oracle and SQLite.
+Supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite.
 
 This is the VS Code version of the [EFCore Visualizer](https://github.com/Giorgi/EFCore.Visualizer) for
-Visual Studio. It shows the same plan pages.
+Visual Studio. It shows the same plan pages. [visualizer.giorgi.dev](https://visualizer.giorgi.dev) has the install links
+for Visual Studio, VS Code and Rider.
 
 ![A SQL Server execution plan in a VS Code tab, beside the C# code of the paused app](images/sqlserver-plan.png)
 
@@ -59,9 +60,11 @@ app, on your app's connection and transaction:
 * It can't be cancelled. Your app stays paused until the query finishes.
 * The debugger sets no time limit, unlike Visual Studio, where plans that take more than about 5 seconds fail.
   The query is still limited by your app's database command timeout: 30 seconds by default for SQL Server and
-  PostgreSQL.
+  PostgreSQL. If the query takes longer, the warning says so. Raise the timeout, for example with
+  `context.Database.SetCommandTimeout(300)` in the Debug Console, and visualize the query again.
 
-For SQLite, the extension only asks for the estimated plan (`EXPLAIN QUERY PLAN`), so the query doesn't run.
+For SQLite and MySQL, the extension only asks for the estimated plan (`EXPLAIN QUERY PLAN` and
+`EXPLAIN FORMAT=JSON`), so the query doesn't run.
 
 ## When there's no plan
 

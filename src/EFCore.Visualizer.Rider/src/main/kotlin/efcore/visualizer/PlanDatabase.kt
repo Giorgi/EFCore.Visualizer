@@ -7,7 +7,7 @@ import com.intellij.openapi.util.Key
  * Recognised from the page: each provider has its own template, marked by its scripts or its title.
  */
 enum class PlanDatabase {
-    POSTGRESQL, SQL_SERVER, SQLITE, ORACLE;
+    POSTGRESQL, SQL_SERVER, MYSQL, SQLITE, ORACLE;
 
     companion object {
         /** On a plan tab's file. */
@@ -17,6 +17,7 @@ enum class PlanDatabase {
         fun of(html: String): PlanDatabase? = when {
             "pev2.umd.js" in html -> POSTGRESQL
             "qp.min.js" in html -> SQL_SERVER
+            "<title>MySql Query Plan</title>" in html -> MYSQL
             "<title>SQLite Query Plan</title>" in html -> SQLITE
             "<title>Query Execution Plan</title>" in html -> ORACLE
             else -> null

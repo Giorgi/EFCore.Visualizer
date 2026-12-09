@@ -1,4 +1,5 @@
 import * as cp from 'child_process';
+import * as fs from 'fs';
 import * as path from 'path';
 import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
 
@@ -24,6 +25,18 @@ async function main(): Promise<void> {
   );
   if (install.status !== 0) {
     throw new Error(`Failed to install ms-dotnettools.csharp (exit ${install.status})`);
+  }
+
+  // The database tests take screenshots of VS Code: open it maximized, without the chat in the secondary side bar,
+  // so the plan gets the space.
+  if (process.env.EFCORE_VISUALIZER_TEST_DATABASE) {
+    fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
+    const settings = {
+      'window.newWindowDimensions': 'maximized',
+      'workbench.secondarySideBar.defaultVisibility': 'hidden',
+      'chat.disableAIFeatures': true,
+    };
+    fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify(settings));
   }
 
   await runTests({
