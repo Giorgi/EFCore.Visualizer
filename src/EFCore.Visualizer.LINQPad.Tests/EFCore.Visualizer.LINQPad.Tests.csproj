@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+Tests of the LINQPad package: dotnet test. Most run without LINQPad, and read their plans from SQLite, which
+    needs no server.
+
+    LinqPadTests run scripts in LINQPad itself (LPRun): see there for what they need.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>annotations</Nullable>
+    <RootNamespace>ExecutionPlanVisualizer.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EFCore.Visualizer.LINQPad\EFCore.Visualizer.LINQPad.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.2.3" />
+    <!--
+      What a script brings with it, and the package therefore doesn't depend on: LINQPad itself, and EF Core
+      with a database provider.
+    -->
+    <PackageReference Include="LINQPad.Runtime" Version="8.3.7" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!--
+      EF Core 8, so that LINQPad 8 can load it too. Its SQLite build (SQLitePCLRaw 2.1.6) has a vulnerable SQLite,
+      fixed from 2.1.12 on.
+    -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The scripts that LinqPadTests gives to LPRun. -->
+    <None Update="*.linq" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,7 +1,7 @@
 name: Extra sources
 description: >-
   Restores the source-only package that src/ExtraSources.props pins from a private feed, and sets ExtraSources=true
-  for the later steps, which makes EFCore.Visualizer.Core and IQueryableObjectSource compile it in. Only this step gets
+  for the later steps, which makes EFCore.Visualizer.Core, IQueryableObjectSource and the LINQPad package compile it in. Only this step gets
   the feed token: later build steps find the package in NuGet's global packages folder, where anything that runs in
   the job can read it.
 

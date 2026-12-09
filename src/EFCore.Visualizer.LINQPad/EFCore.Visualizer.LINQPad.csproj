@@ -1,0 +1,100 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The LINQPad package: DumpPlan() shows the plan of a query in LINQPad's output panel. Unlike the editors'
+    extensions it runs in one process, the query's own, so it calls QueryPlanHelper directly.
+
+    The output is a single DLL, because it also installs as a LINQPad plugin (a DLL dropped into the plugins
+    folder). So the Core files are compiled in and the page templates are embedded, and unpacked on first use.
+  -->
+  <PropertyGroup>
+    <!-- LINQPad 8 and 9 run scripts on .NET 6 and later. -->
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <!-- Scripts import this namespace, so it stays the one the package always had. -->
+    <RootNamespace>ExecutionPlanVisualizer</RootNamespace>
+    <AssemblyName>LINQPadQueryPlanVisualizer</AssemblyName>
+    <Deterministic>true</Deterministic>
+    <!--
+      No LINQPadQueryPlanVisualizer.deps.json next to the DLL. LINQPad reads it when a script references the DLL
+      by its path, and loads the packages it lists: the EF Core this project compiles against, instead of the
+      script's own, with a warning about a vulnerable package of that old version.
+    -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>LINQPadQueryPlanVisualizer</PackageId>
+    <Version>3.0.0</Version>
+    <Authors>Giorgi Dalakishvili</Authors>
+    <Product>LINQPadQueryPlanVisualizer</Product>
+    <Copyright>Copyright (c) 2016 - 2026 Giorgi Dalakishvili</Copyright>
+    <Description>Query execution plan visualizer for LINQPad: SQL Server, PostgreSQL, MySQL, Oracle and SQLite, with Entity Framework Core and LINQ to SQL.
+
+Features Include:
+
+    • View query execution plan inside LINQPad
+    • View missing indexes for query
+    • Share plan to https://www.brentozar.com/pastetheplan/ or https://explain.dalibo.com/
+    • Create missing indexes directly from LINQPad
+    • Open plan in SQL Server Management Studio or other default app
+    • Save plan to disk</Description>
+    <PackageTags>LINQPad SQL SQLServer PostgreSQL Postgres npgsql MySQL Oracle SQLite EFCore</PackageTags>
+    <PackageReleaseNotes>Requires LINQPad 8 or 9.
+
+Added support for MySQL, Oracle and SQLite
+
+New SQL Server and PostgreSQL plan viewers, shared with EFCore.Visualizer
+
+Dark theme</PackageReleaseNotes>
+    <PackageProjectUrl>https://github.com/Giorgi/EFCore.Visualizer</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Giorgi/EFCore.Visualizer</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- Versions 1.x and 2.x were Apache 2.0. From 3.0 the package is GPL, like the rest of this repository. -->
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <PackageIcon>Icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Off: the PDB, which the package carries, would otherwise embed the extra sources package's files. -->
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\EFCore.Visualizer.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+
+    <!-- Resources/<Provider>/<file>, the layout QueryPlanHelper expects. PlanResources unpacks them. -->
+    <EmbeddedResource Include="..\EFCore.Visualizer.Core\Resources\**\*.*" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" LogicalName="Resources/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+
+    <EmbeddedResource Include="Images\*.png" LogicalName="Images/%(Filename)%(Extension)" />
+
+    <None Include="Icon.png" Pack="true" PackagePath="" />
+    <None Include="README.md" Pack="true" PackagePath="" />
+
+    <InternalsVisibleTo Include="EFCore.Visualizer.LINQPad.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      LINQPad and Entity Framework Core come from the script: LINQPad itself, and the EF Core version of the
+      script's own DbContext. Neither is a dependency of the package, so the package can't pull in a version
+      that conflicts with the script's. A LINQ to SQL script has no EF Core at all: see QuerySource.
+    -->
+    <PackageReference Include="LINQPad.Runtime" Version="8.3.7" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="6.0.0" PrivateAssets="all" />
+    <!--
+      Not a newer WebView2: from some version on, its package keeps the .NET DLLs in lib_manual and adds them with
+      MSBuild targets. LINQPad reads a package's lib folder and wouldn't find them.
+    -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2210.55" />
+  </ItemGroup>
+
+  <!-- A source-only package compiled in when the build sets ExtraSources=true (the publish workflow); other builds don't need it. -->
+  <Import Project="..\ExtraSources.props" />
+  <ItemGroup Condition="'$(ExtraSources)' == 'true'">
+    <Compile Remove="..\EFCore.Visualizer.Core\NoAdditionalProvider.cs" />
+    <PackageReference Include="$(ExtraSourcesPackage)" Version="[$(ExtraSourcesVersion)]" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
