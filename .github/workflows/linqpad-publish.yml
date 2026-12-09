@@ -1,13 +1,14 @@
 name: Publish LINQPad package
 
 # Publishes the LINQPad package (LINQPadQueryPlanVisualizer) to nuget.org with Trusted Publishing (OIDC), no stored
-# API key. The nuget.org Trusted Publishing policy must name this repository and this workflow file
-# (linqpad-publish.yml), with no environment. Secret NUGET_USER is the nuget.org user name (profile name, not the
-# email address) of the package's owner.
+# API key, and makes a GitHub release for its tag with the package and a zip for LINQPad's plugins folder.
+# The nuget.org Trusted Publishing policy must name this repository and this workflow file (linqpad-publish.yml), with
+# no environment. Secret NUGET_USER is the nuget.org user name (profile name, not the email address) of the
+# package's owner.
 #
 # Publishing is manual only. To release: set Version in src/EFCore.Visualizer.LINQPad/EFCore.Visualizer.LINQPad.csproj,
 # push a linqpad-v<version> tag, then Run workflow, choose the tag under "Use workflow from" and tick "publish". A run
-# from a branch, or without "publish", only packs.
+# from a branch, or without "publish", only packs. The other editors' extensions get no GitHub release.
 
 on:
   workflow_dispatch:
@@ -68,11 +69,32 @@ jobs:
       shell: bash
       run: dotnet pack "$Project" -c Release -o artifacts
 
+    # For LINQPad's plugins folder (Documents\LINQPad Plugins\NetCore3), which has no NuGet: the DLL, the WebView2 DLLs
+    # that the package otherwise brings as a dependency, and WebView2's native loader under runtimes\<rid>\native.
+    - name: Plugin zip
+      shell: pwsh
+      run: |
+        $version = dotnet msbuild $env:Project -getProperty:Version
+        $items = dotnet msbuild $env:Project -getItem:PackageReference | ConvertFrom-Json
+        $webView2 = ($items.Items.PackageReference | Where-Object Identity -eq 'Microsoft.Web.WebView2').Version
+        $packages = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', ''
+        $output = 'src/EFCore.Visualizer.LINQPad/bin/Release/net6.0-windows'
+        $folder = 'plugin/LINQPadQueryPlanVisualizer'
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        Copy-Item "$output/LINQPadQueryPlanVisualizer.dll", "$output/LINQPadQueryPlanVisualizer.pdb" $folder
+        Copy-Item "$packages/microsoft.web.webview2/$webView2/lib/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll", "$packages/microsoft.web.webview2/$webView2/lib/netcoreapp3.0/Microsoft.Web.WebView2.WinForms.dll" $folder
+        Copy-Item -Recurse "$output/runtimes" $folder
+        if (-not (Test-Path "$folder/runtimes/win-x64/native/WebView2Loader.dll")) { Write-Error 'WebView2Loader.dll is missing.'; exit 1 }
+        Compress-Archive -Path $folder -DestinationPath "artifacts/LINQPadQueryPlanVisualizer.$version.zip"
+        Get-ChildItem -Recurse $folder | ForEach-Object { $_.FullName }
+
     - name: Upload package
       uses: actions/upload-artifact@v7
       with:
         name: LINQPadQueryPlanVisualizer
-        path: artifacts/*.nupkg
+        path: |
+          artifacts/*.nupkg
+          artifacts/*.zip
         if-no-files-found: error
 
   publish:
@@ -82,6 +104,8 @@ jobs:
     if: inputs.publish && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
+      # For the GitHub release.
+      contents: write
       id-token: write
 
     steps:
@@ -105,3 +129,14 @@ jobs:
 
     - name: Publish
       run: dotnet nuget push artifacts/*.nupkg --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+
+    # Not marked as the latest release: the repository's main product is the editors' extensions.
+    - name: GitHub release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        version="${GITHUB_REF_NAME#linqpad-v}"
+        notes="LINQPad Query Plan Visualizer $version on NuGet: https://www.nuget.org/packages/LINQPadQueryPlanVisualizer/$version
+
+        To install it as a plugin, extract LINQPadQueryPlanVisualizer.$version.zip and copy the contents of its folder into LINQPad's plugins folder (Documents\\LINQPad Plugins\\NetCore3 by default)."
+        gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --title "LINQPad Query Plan Visualizer $version" --notes "$notes" --latest=false

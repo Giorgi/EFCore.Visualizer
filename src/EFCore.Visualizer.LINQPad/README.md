@@ -21,7 +21,7 @@ Supported databases: SQL Server, PostgreSQL, MySQL, Oracle and SQLite. MySQL wor
 
 **From NuGet.** Add the `LINQPadQueryPlanVisualizer` package to your query (press F4). This needs a LINQPad edition with NuGet support.
 
-**As a plugin.** Download the latest release and put `LINQPadQueryPlanVisualizer.dll` into LINQPad's plugins folder, together with the WebView2 DLLs next to it in the release. LINQPad then adds it to all your queries.
+**As a plugin.** Download `LINQPadQueryPlanVisualizer.<version>.zip` from the [latest LINQPad release](https://github.com/Giorgi/EFCore.Visualizer/releases?q=linqpad), extract it, and copy the contents of its folder (the DLLs and the `runtimes` folder) into LINQPad's plugins folder, `Documents\LINQPad Plugins\NetCore3` by default (you can change it in Edit | Preferences). LINQPad then adds it to all your queries.
 
 ## Usage
 
