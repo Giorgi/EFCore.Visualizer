@@ -8,7 +8,8 @@ Supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite.
 
 This is the Rider version of the [EFCore Visualizer](https://github.com/Giorgi/EFCore.Visualizer) for Visual
 Studio. It shows the same plan pages. [visualizer.giorgi.dev](https://visualizer.giorgi.dev) has the install links for
-Visual Studio, VS Code and Rider.
+Visual Studio, VS Code and Rider. For a step-by-step setup, read
+[EF Core Query Plans in Rider](https://www.giorgi.dev/entity-framework/efcore-visualizer-for-rider/) on giorgi.dev.
 
 ![The Visualize Query Plan link on an EF Core query, in the editor's hover popup and on its row in Variables](images/link-hover-and-variables.png)
 

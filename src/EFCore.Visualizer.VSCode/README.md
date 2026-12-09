@@ -5,7 +5,8 @@ Supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite.
 
 This is the VS Code version of the [EFCore Visualizer](https://github.com/Giorgi/EFCore.Visualizer) for
 Visual Studio. It shows the same plan pages. [visualizer.giorgi.dev](https://visualizer.giorgi.dev) has the install links
-for Visual Studio, VS Code and Rider.
+for Visual Studio, VS Code and Rider. For a step-by-step setup, read
+[EF Core Query Plans in VS Code](https://www.giorgi.dev/entity-framework/efcore-visualizer-for-vs-code/) on giorgi.dev.
 
 ![A SQL Server execution plan in a VS Code tab, beside the C# code of the paused app](images/sqlserver-plan.png)
 
