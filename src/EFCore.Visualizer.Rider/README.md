@@ -69,7 +69,9 @@ your app's connection and transaction:
   or keeps yours if it's higher, and puts it back afterwards. Your saved setting doesn't change. Meanwhile your own
   Watches in that session get the higher limit too.
 * The query is also limited by your app's database command timeout: 30 seconds by default for SQL Server and
-  PostgreSQL.
+  PostgreSQL. If the query takes longer, the notification says so. Raise the timeout, for example with
+  `context.Database.SetCommandTimeout(300)` in **Evaluate Expression**, and raise Rider's **Evaluation timeout**
+  above it too.
 
 For SQLite and MySQL, the plugin only asks for the estimated plan (`EXPLAIN QUERY PLAN` and `EXPLAIN FORMAT=JSON`), so
 the query doesn't run.
