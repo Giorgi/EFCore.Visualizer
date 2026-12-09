@@ -71,7 +71,7 @@ Install the [EFCore Visualizer extension](https://marketplace.visualstudio.com/i
 
 ![A SQL Server execution plan in a VS Code tab, beside the C# code of the paused app](src/EFCore.Visualizer.VSCode/images/sqlserver-plan.png)
 
-See the VS Code extension's [README](src/EFCore.Visualizer.VSCode/README.md) for details.
+For a step-by-step setup, read [EF Core Query Plans in VS Code](https://www.giorgi.dev/entity-framework/efcore-visualizer-for-vs-code/) on giorgi.dev. See the VS Code extension's [README](src/EFCore.Visualizer.VSCode/README.md) for details.
 
 ## JetBrains Rider
 
@@ -86,7 +86,7 @@ The visualizer is also available for Rider. Install the [EFCore Visualizer plugi
 
 ![A SQL Server execution plan in a Rider editor tab, in the light theme](src/EFCore.Visualizer.Rider/images/sqlserver-plan-light.png)
 
-See the Rider plugin's [README](src/EFCore.Visualizer.Rider/README.md) for details.
+For a step-by-step setup, read [EF Core Query Plans in Rider](https://www.giorgi.dev/entity-framework/efcore-visualizer-for-rider/) on giorgi.dev. See the Rider plugin's [README](src/EFCore.Visualizer.Rider/README.md) for details.
 
 ## Known Issues (Visual Studio):
 
