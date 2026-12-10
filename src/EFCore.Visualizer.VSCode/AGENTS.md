@@ -14,7 +14,12 @@ It reuses the Visual Studio visualizer's debuggee-side code (`../EFCore.Visualiz
 ## Layout
 
 - `src/extension.ts`: the commands, the tab per variable, the plan → SQL fallback, error reporting.
-- `src/debuggee.ts`: the DAP `evaluate` calls into the debugged app.
+- `src/debuggee.ts`: the DAP `evaluate` calls into the debugged app. With netcoredbg, the debugger of VS Code
+  forks (Cursor, VSCodium, ...), the plain `QueryPlanHelper.GetPlanFile(query)` fails: netcoredbg passes an argument
+  only to a parameter of exactly its type, and has no casts. The extension then calls
+  `ExactTypeQueryPlanHelper<TProvider, TExpression>.GetPlanFile(query.Provider, query.Expression)`, closed over the
+  runtime types of the two (`query.EntityQueryable.…` for a DbSet). It needs a class name of its own: netcoredbg
+  takes `QueryPlanHelper<…>` for the static `QueryPlanHelper`.
 - `src/webview.ts`: turns a generated page into webview HTML (asset URIs, theme, CSP), and the plan tab.
 - `src/progress.ts`: the progress notification while a plan is retrieved.
 - `src/rating.ts`: asks for a Marketplace rating after 5 and 25 shown plans, then every 50 up to 1,000, at most
@@ -45,6 +50,12 @@ extension compatible with it (2.50.x), in separate `.vscode-test/extensions-1.90
 folders. CI runs both. Older vsdbg versions differ: for example, they don't flag an exception thrown by an
 evaluation as `failedEvaluation` (see `evaluate` in `debuggee.ts`).
 
+`EFCORE_VISUALIZER_TEST_DEBUGGER=netcoredbg npm test` runs them with netcoredbg instead of vsdbg, as VS Code forks
+debug: it downloads the open-source C# extension (`muhammad-sammy.csharp`) for this platform from Open VSX and
+installs it in separate `-netcoredbg` folders. Tests of what only vsdbg evaluates (object creation, string
+concatenation, generic methods, lambdas, assignment) are skipped or done another way there. It needs a newer VS Code
+than 1.90, so CI runs it on stable only.
+
 Every test run installs the newest C# extension from the Marketplace (for the VS Code version tested), on purpose:
 it tests what users get. So a CI run can fail without a commit here, when a new C# extension or vsdbg changes
 behaviour. Check the installed version in the log first: `Extension 'ms-dotnettools.csharp' v… was successfully
@@ -54,7 +65,7 @@ installed.` (Locally, where `.vscode-test` already has it, the line is `… is a
 limit inside `.vscode-test`, and the C# extension's signature check, ripgrep and vsdbg then fail with `ENOENT`.
 
 CI: `.github/workflows/vscode.yml` runs the same steps on `ubuntu-latest` when this folder,
-`src/EFCore.Visualizer.Core` or `samples/SampleApp` changes, on pushes to any branch but `main` (its commits were
+`src/EFCore.Visualizer.Core` or `samples/SampleApp` changes (with vsdbg on stable and 1.90, and with netcoredbg on stable), on pushes to any branch but `main` (its commits were
 tested on `develop`) and on pull requests. A newer push to the same branch cancels a run still going. The stable
 job also packages the extension and uploads the VSIX as a run artifact, for trying a build by hand.
 

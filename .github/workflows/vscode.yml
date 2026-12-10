@@ -22,9 +22,16 @@ jobs:
         # The newest VS Code, and the oldest one package.json allows (engines.vscode). Each gets the newest
         # C# extension compatible with it, so older debuggers are tested too.
         vscode: [ stable, 1.90.0 ]
-    name: integration-test (VS Code ${{ matrix.vscode }})
+        debugger: [ vsdbg ]
+        include:
+          # VS Code forks (Cursor, VSCodium, ...) debug .NET with netcoredbg: the open-source C# extension from Open VSX.
+          # It needs a newer VS Code than 1.90, so only the newest.
+          - vscode: stable
+            debugger: netcoredbg
+    name: integration-test (VS Code ${{ matrix.vscode }}, ${{ matrix.debugger }})
     env:
       VSCODE_VERSION: ${{ matrix.vscode }}
+      EFCORE_VISUALIZER_TEST_DEBUGGER: ${{ matrix.debugger }}
     defaults:
       run:
         working-directory: src/EFCore.Visualizer.VSCode
@@ -40,9 +47,9 @@ jobs:
       - run: npm run pretest
       - run: xvfb-run -a npm run test --ignore-scripts
       # A VSIX of every run, for trying a build by hand (for example on macOS). Only the stable job packages it:
-      # the package doesn't depend on the VS Code version tested. Publishing is vscode-publish.yml.
+      # the package doesn't depend on the VS Code version or debugger tested. Publishing is vscode-publish.yml.
       - name: Package
-        if: matrix.vscode == 'stable'
+        if: matrix.vscode == 'stable' && matrix.debugger == 'vsdbg'
         id: vsix
         run: |
           npm run package
@@ -50,7 +57,7 @@ jobs:
           test -f "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - name: Upload VSIX
-        if: matrix.vscode == 'stable'
+        if: matrix.vscode == 'stable' && matrix.debugger == 'vsdbg'
         uses: actions/upload-artifact@v7
         with:
           # Upload the .vsix as-is instead of zipped. The artifact is named after the file.

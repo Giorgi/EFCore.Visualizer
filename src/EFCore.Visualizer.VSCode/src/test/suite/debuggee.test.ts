@@ -13,6 +13,12 @@ const programCs = path.join(workspace, 'Program.cs');
 const programDll = path.join(workspace, 'bin/Debug/net10.0/SampleApp.dll');
 const helperDll = path.join(extensionRoot, 'dist/netcoreapp/EFCore.Visualizer.Core.dll');
 const resourcesDir = path.join(extensionRoot, 'dist/Resources');
+/** The debugger the C# extension runs (see runTest.ts): vsdbg, or netcoredbg as in VS Code forks. */
+const DEBUGGER = process.env.EFCORE_VISUALIZER_TEST_DEBUGGER ?? 'vsdbg';
+const netcoredbg = DEBUGGER === 'netcoredbg';
+const CSHARP_EXTENSION = netcoredbg ? 'muhammad-sammy.csharp' : 'ms-dotnettools.csharp';
+/** For a test of what only vsdbg can evaluate (object creation, string concatenation, generic methods, lambdas). */
+const itWithVsdbg = netcoredbg ? it.skip : it;
 
 /** Files the helper generated in the temp folder. */
 function generatedPages(): string[] {
@@ -84,7 +90,7 @@ function visualizeVariable(name: string): Thenable<VisualizeResult | undefined> 
   });
 }
 
-describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () => {
+describe(`EFCore Visualizer against a real coreclr (${DEBUGGER}) debug session`, () => {
   let session: vscode.DebugSession;
   let frameId: number;
   let breakpointLine: number;
@@ -93,8 +99,8 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
     assert.ok(fs.existsSync(programDll), `Sample app not built: ${programDll}`);
     assert.ok(fs.existsSync(helperDll), `Helper not built: ${helperDll}`);
 
-    const csharp = vscode.extensions.getExtension('ms-dotnettools.csharp');
-    assert.ok(csharp, 'C# extension (ms-dotnettools.csharp) is not installed');
+    const csharp = vscode.extensions.getExtension(CSHARP_EXTENSION);
+    assert.ok(csharp, `C# extension (${CSHARP_EXTENSION}) is not installed`);
     // activate() returns before the C# extension has registered the `coreclr` debug adapter: on a fresh
     // install it first finishes setting up the debugger in the background. Only initializationFinished()
     // waits for that (and for the language server), so startDebugging right after activate() can fail with
@@ -144,7 +150,8 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
     const resourcesBefore = resourceFiles();
     const loaded = await loadHelper(session, frameId, helperDll);
     console.log('Assembly.LoadFrom =>', loaded.type, loaded.result);
-    assert.match(loaded.result, /EFCore\.Visualizer\.Core/);
+    // netcoredbg shows only the type: "{System.Reflection.RuntimeAssembly}".
+    assert.match(loaded.result, netcoredbg ? /RuntimeAssembly/ : /EFCore\.Visualizer\.Core/);
 
     const queryFile = await getQueryFile(session, frameId, 'query');
     console.log('GetQueryFile(query) =>', queryFile);
@@ -178,6 +185,10 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
     // Exceptions thrown inside the debuggee must surface as EvaluationError, not as a bogus path.
     await assert.rejects(getPlanFile(session, frameId, 'context'), (e: unknown) => {
       console.log('GetPlanFile(context) =>', (e as Error).message);
+      if (netcoredbg) {
+        // netcoredbg can't pass a DbContext to the helper at all: the extension says what the value is instead.
+        return e instanceof EvaluationError && e.message === 'Expected an EF Core query but got SqliteBloggingContext';
+      }
       // The message is the exception's own; the debugger's full text is kept in detail.
       return (
         e instanceof EvaluationError &&
@@ -239,14 +250,12 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
     const failed = await visualizeVariable('context');
     assert.ok(failed?.kind === 'error', `expected an error, got ${JSON.stringify(failed)}`);
     console.log('error =>', failed.message);
-    assert.strictEqual(
-      failed.message,
-      "EFCore Visualizer: Couldn't get the query plan: Expected an IQueryable but got SqliteBloggingContext (Parameter 'query'). " +
-        "Couldn't get the SQL either: Expected an IQueryable but got SqliteBloggingContext (Parameter 'query').",
-    );
+    const cause = netcoredbg ? 'Expected an EF Core query but got SqliteBloggingContext' : "Expected an IQueryable but got SqliteBloggingContext (Parameter 'query')";
+    assert.strictEqual(failed.message, `EFCore Visualizer: Couldn't get the query plan: ${cause}. Couldn't get the SQL either: ${cause}.`);
   });
 
-  it('escapes the plan and query for the JavaScript strings of the templates', async () => {
+  // The helper's own code: the vsdbg run covers it.
+  itWithVsdbg('escapes the plan and query for the JavaScript strings of the templates', async () => {
     // The query and plan contain data (parameter values, literals). Each of these must not end the string or the script.
     const dangerous = '</script><script>alert(1)</script> \' " ` ${alert(2)} & \\ é';
     // SQLite builds HTML itself and overrides Encode; every other provider fills JavaScript strings.
@@ -417,7 +426,18 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
     }
   });
 
-  it('visualizes typed expressions with method calls; vsdbg builds no expression tree that reads a property', async () => {
+  it('netcoredbg: a typed query method call evaluates to LINQ to Objects, so it gets no plan', async function () {
+    if (!netcoredbg) {
+      this.skip();
+    }
+    // netcoredbg takes Enumerable.Take for Queryable.Take, and it has no lambdas. If this starts to work, update the
+    // README's note on typed expressions.
+    const take = await visualizeVariable('context.Posts.Take(5)');
+    assert.ok(take?.kind === 'error', `a typed query works now: update the README. Got ${JSON.stringify(take)}`);
+    assert.match(take.message, /Expected an EF Core query but got System\.Linq\.Enumerable\.\w+<Post>/);
+  });
+
+  itWithVsdbg('visualizes typed expressions with method calls; vsdbg builds no expression tree that reads a property', async () => {
     // As typed into the Command Palette's input box: the expression reaches the command as evaluateName.
     const take = await visualizeVariable('context.Posts.Take(5)');
     try {
@@ -499,12 +519,15 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
       assert.match(sql, /^\.param set @minRating \d+/);
       assert.match(sql, /FROM "Blogs"/);
 
-      // The text comes back through the debugger as a string value: nothing may be cut off.
-      const longSql = await visualizeVariable(`context.Database.SqlQueryRaw<int>("SELECT 1 AS Value /*" + new string('x', 20000) + "*/")`);
-      assert.ok(longSql?.kind === 'plan', `expected a plan, got ${JSON.stringify(longSql)}`);
-      panels.push(longSql.panel);
-      const copiedLong = await copy(longSql.panel);
-      assert.ok(copiedLong.includes(`/*${'x'.repeat(20000)}*/`), `long SQL was cut off: ${copiedLong.length} characters: ${JSON.stringify(copiedLong.slice(0, 300))}`);
+      // The text comes back through the debugger as a string value: nothing may be cut off. (netcoredbg can't build
+      // this long query: it has no object creation or string concatenation.)
+      const longSql = netcoredbg ? undefined : await visualizeVariable(`context.Database.SqlQueryRaw<int>("SELECT 1 AS Value /*" + new string('x', 20000) + "*/")`);
+      if (!netcoredbg) {
+        assert.ok(longSql?.kind === 'plan', `expected a plan, got ${JSON.stringify(longSql)}`);
+        panels.push(longSql.panel);
+        const copiedLong = await copy(longSql.panel);
+        assert.ok(copiedLong.includes(`/*${'x'.repeat(20000)}*/`), `long SQL was cut off: ${copiedLong.length} characters: ${JSON.stringify(copiedLong.slice(0, 300))}`);
+      }
 
       const fallback = await visualizeVariable('broken');
       assert.ok(fallback?.kind === 'query', `expected the SQL page, got ${JSON.stringify(fallback)}`);
@@ -517,8 +540,14 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
 
   // Last: it ends the debug session.
   it('one tab per variable: focused when its query is unchanged, refreshed when it changed', async () => {
-    const evaluate = async (expression: string) =>
-      (await session.customRequest('evaluate', { expression, frameId, context: 'repl' })).result as string;
+    // netcoredbg evaluates no assignment: it sets a local with setVariable, and only to a value of the same type.
+    const assign = async (name: string, value: string): Promise<string> => {
+      if (!netcoredbg) {
+        return (await session.customRequest('evaluate', { expression: `${name} = ${value}`, frameId, context: 'repl' })).result;
+      }
+      const { scopes } = await session.customRequest('scopes', { frameId });
+      return (await session.customRequest('setVariable', { variablesReference: scopes[0].variablesReference, name, value })).value;
+    };
     const panels: vscode.WebviewPanel[] = [];
     try {
       const first = await visualizeVariable('parameterized');
@@ -540,18 +569,19 @@ describe('EFCore Visualizer against a real coreclr (vsdbg) debug session', () =>
       assert.notStrictEqual(other.panel, tab);
 
       // Only a parameter value changes: same tab, refreshed.
-      assert.strictEqual(await evaluate('minRating = 5'), '5');
+      assert.strictEqual(await assign('minRating', '5'), '5');
       const changedParameter = await visualizeVariable('parameterized');
       assert.ok(changedParameter?.kind === 'plan', `expected a refreshed plan, got ${JSON.stringify(changedParameter)}`);
       assert.strictEqual(changedParameter.panel, tab, 'the same tab should be refreshed');
       assert.strictEqual(tab.title, 'Query Plan: parameterized');
 
       // A different query is assigned to the variable: same tab, refreshed.
-      await evaluate('parameterized = blogs');
+      // (In netcoredbg a DbSet isn't the same type as the query; activeBlogs is, and its filter can't use an index.)
+      await assign('parameterized', netcoredbg ? 'activeBlogs' : 'blogs');
       const newQuery = await visualizeVariable('parameterized');
       assert.ok(newQuery?.kind === 'plan', `expected a refreshed plan, got ${JSON.stringify(newQuery)}`);
       assert.strictEqual(newQuery.panel, tab);
-      assert.match(newQuery.html, /SCAN/, 'the DbSet has no filter, so SQLite scans the table');
+      assert.match(newQuery.html, /SCAN/, 'no index for the new query, so SQLite scans the table');
       assert.strictEqual((await visualizeVariable('parameterized'))?.kind, 'unchanged');
 
       // The tab's Refresh button gets the plan again even though the query is the same.
