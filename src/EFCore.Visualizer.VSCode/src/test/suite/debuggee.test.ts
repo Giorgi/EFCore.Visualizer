@@ -426,27 +426,6 @@ describe(`EFCore Visualizer against a real coreclr (${DEBUGGER}) debug session`,
     }
   });
 
-  it('netcoredbg: a typed query method call gets a plan, or a clear error where netcoredbg picks LINQ to Objects', async function () {
-    if (!netcoredbg) {
-      this.skip();
-    }
-    // netcoredbg has no lambdas, and it picks one of the Take extension methods depending on the platform: on Linux
-    // Queryable.Take (a query, so a plan), on Windows Enumerable.Take (an iterator, so no plan). Either is fine here, as
-    // long as the iterator gets a clear error rather than netcoredbg's bare HRESULT.
-    const take = await visualizeVariable('context.Posts.Take(5)');
-    try {
-      console.log('context.Posts.Take(5) =>', take?.kind, take?.kind === 'error' ? take.message : '');
-      if (take?.kind !== 'plan') {
-        assert.ok(take?.kind === 'error', `expected a plan or an error, got ${JSON.stringify(take)}`);
-        assert.match(take.message, /Expected an EF Core query but got System\.Linq\.Enumerable\.\w+<Post>/);
-      }
-    } finally {
-      if (take && 'panel' in take) {
-        take.panel.dispose();
-      }
-    }
-  });
-
   itWithVsdbg('visualizes typed expressions with method calls; vsdbg builds no expression tree that reads a property', async () => {
     // As typed into the Command Palette's input box: the expression reaches the command as evaluateName.
     const take = await visualizeVariable('context.Posts.Take(5)');

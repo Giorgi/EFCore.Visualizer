@@ -18,12 +18,13 @@ for Visual Studio, VS Code and Rider. For a step-by-step setup, read
 
 * VS Code 1.90 or newer. In **Watch**, the button and the menu item appear from VS Code 1.103 on; **Variables**
   and the Command Palette work in all versions.
-* Microsoft's [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp)
-  (`ms-dotnettools.csharp`), which provides the .NET debugger.
+* A C# extension that provides the .NET debugger:
+  * in VS Code, Microsoft's [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp)
+    (`ms-dotnettools.csharp`);
+  * in VS Code forks such as Cursor or VSCodium, which can't use Microsoft's, Cursor's own C# extension or the
+    open-source [C# extension](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) on
+    Open VSX. Both debug with netcoredbg.
 * An app that uses EF Core 7 or newer, on .NET 6 or newer.
-
-VS Code forks such as Cursor or VSCodium aren't supported yet. They use a different .NET debugger (netcoredbg),
-which can't run the calls the extension needs.
 
 ## Usage
 
@@ -34,10 +35,14 @@ which can't run the calls the extension needs.
 The plan opens in a tab beside the editor. The menu item appears only on EF Core queries, whatever the
 variable's declared type (`IQueryable`, `IOrderedQueryable`, `IEnumerable`, ...).
 
-You can also run **EFCore Visualizer: Visualize Query Plan** from the Command Palette and type an expression
-that returns a query, such as `query`, `context.Blogs` or `context.Posts.Take(5)`. Lambdas that read a property,
-such as `Where(b => b.Rating > 3)` or `OrderBy(b => b.Url)`, don't work there: the debugger can't turn them into
-the expression trees EF Core needs. Put such a query in a variable in your code instead.
+If the query isn't in a variable you can click, run **EFCore Visualizer: Visualize Query Plan** from the Command
+Palette and type a C# expression that returns it, such as `context.Blogs` or `_repository.ActiveOrders`. The
+extension evaluates it in the paused app and shows that query's plan.
+
+With Microsoft's C# extension, the expression can call methods, as in `context.Posts.Take(5)`. Lambdas that read a
+property, such as `Where(b => b.Rating > 3)` or `OrderBy(b => b.Url)`, don't work: the debugger can't turn them
+into the expression trees EF Core needs. In VS Code forks, the debugger (netcoredbg) evaluates less: type a
+variable, a `DbSet` or a property, without method calls. Put any other query in a variable in your code instead.
 
 ### Tabs
 
