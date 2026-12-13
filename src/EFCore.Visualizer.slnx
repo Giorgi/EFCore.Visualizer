@@ -1,5 +1,5 @@
 <Solution>
-  <Project Path="EFCore.Visualizer.VS/Vsix/EFCore.Visualizer.csproj">
+  <Project Path="EFCore.Visualizer.VS/Vsix/EFCore.Visualizer.VS.csproj">
     <BuildDependency Project="EFCore.Visualizer.VS/ObjectSource/IQueryableObjectSource.csproj" />
     <Deploy Solution="Debug|*" />
   </Project>

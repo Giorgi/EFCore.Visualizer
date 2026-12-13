@@ -1,6 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
+    <!-- The names from before the project was renamed: the font URIs in QueryPlanUserControl.xaml and the publish
+         workflow use them. -->
+    <AssemblyName>EFCore.Visualizer</AssemblyName>
+    <RootNamespace>EFCore.Visualizer</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
