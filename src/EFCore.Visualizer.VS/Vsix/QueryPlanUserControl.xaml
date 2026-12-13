@@ -41,6 +41,8 @@
                 </TextBlock>
             </Button>
         </DockPanel>
+        <!-- Shown only when the expression can't be added to the window's title. -->
+        <TextBlock x:Name="expressionText" DockPanel.Dock="Top" Margin="0,0,0,8" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
         <wv2:WebView2 Name="webView" NavigationCompleted="WebViewNavigationCompleted">
         </wv2:WebView2>
     </DockPanel>
