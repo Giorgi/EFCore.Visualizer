@@ -90,7 +90,7 @@ jobs:
       id-token: write
 
     steps:
-    # For publishManifest.json and the README and images it names.
+    # For publishManifest.json and the README it names.
     - name: Checkout repository
       uses: actions/checkout@v7
       with:
