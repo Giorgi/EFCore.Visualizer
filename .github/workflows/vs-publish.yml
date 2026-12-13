@@ -104,13 +104,40 @@ jobs:
         # A VSIX is a zip file. Keep it as-is instead of extracting its contents.
         skip-decompress: true
 
-    - name: Find VsixPublisher
+    # A pinned VsixPublisher instead of the runner's, which changes with its Visual Studio. 18.12 ships a newer
+    # Microsoft.Identity.Client than it references, without the binding redirect for it, so it can't authenticate
+    # (VsixPub0031). 18.13.1091 has the redirect, but its uploads fail with VS30063
+    # (madskristensen/publish-marketplace#4). So this takes 18.12 and adds the redirect.
+    - name: Get VsixPublisher
       shell: pwsh
+      env:
+        Version: 18.12.1606
+        Sha256: E0E10656AE1C838D82E1ED68B71C880FB7B9F314698607E581E355A0772EAA6E
       run: |
-        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-        $publisher = Join-Path $vs 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe'
-        if (-not (Test-Path $publisher)) { Write-Error "VsixPublisher not found at $publisher"; exit 1 }
-        "VsixPublisher $((Get-Item $publisher).VersionInfo.FileVersion) at $publisher"
+        $ErrorActionPreference = 'Stop'
+        $zip = Join-Path $env:RUNNER_TEMP 'vssdk.zip'
+        $folder = Join-Path $env:RUNNER_TEMP 'vssdk'
+        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.vssdk.buildtools/$env:Version/microsoft.vssdk.buildtools.$env:Version.nupkg" -OutFile $zip
+        $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+        if ($hash -ne $env:Sha256) { Write-Error "Unexpected SHA-256 of Microsoft.VSSDK.BuildTools $env:Version`: $hash"; exit 1 }
+        Expand-Archive $zip $folder -Force
+
+        $bin = Join-Path $folder 'tools\VSSDK\bin'
+        $publisher = Join-Path $bin 'VsixPublisher.exe'
+        $msal = [System.Reflection.AssemblyName]::GetAssemblyName((Join-Path $bin 'lib\Microsoft.Identity.Client.dll')).Version
+        $redirect = @"
+            <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
+              <dependentAssembly>
+                <assemblyIdentity name="Microsoft.Identity.Client" publicKeyToken="0a613f4dd989e8ae" culture="neutral" />
+                <bindingRedirect oldVersion="0.0.0.0-$msal" newVersion="$msal" />
+              </dependentAssembly>
+            </assemblyBinding>
+          </runtime>
+        "@
+        $config = Get-Content "$publisher.config" -Raw
+        Set-Content "$publisher.config" $config.Replace('</runtime>', $redirect) -NoNewline
+
+        "VsixPublisher $((Get-Item $publisher).VersionInfo.FileVersion), Microsoft.Identity.Client $msal"
         "VSIX_PUBLISHER=$publisher" >> $env:GITHUB_ENV
 
     # Trusted Publishing token exchange, done here instead of with VsixPublisher -oidc.

@@ -2,6 +2,8 @@ name: LINQPad package
 
 on:
   push:
+    # GitHub ignores the paths for a pushed tag, so without this every release tag would run it.
+    branches: [ '**' ]
     paths: [ 'src/EFCore.Visualizer.LINQPad/**', 'src/EFCore.Visualizer.LINQPad.Tests/**', 'src/EFCore.Visualizer.Core/**', '.github/workflows/linqpad.yml' ]
   pull_request:
     paths: [ 'src/EFCore.Visualizer.LINQPad/**', 'src/EFCore.Visualizer.LINQPad.Tests/**', 'src/EFCore.Visualizer.Core/**', '.github/workflows/linqpad.yml' ]
